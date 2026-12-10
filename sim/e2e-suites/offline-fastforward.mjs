@@ -1,4 +1,7 @@
 /* e2e suite: event-batched offline catch-up stays close to the 0.1s reference. */
+import { run as runOfflineIdle } from './offline-idle.mjs';
+import { run as runOfflineSharedInputs } from './offline-shared-inputs.mjs';
+
 export function run({ SB, check, sandbox }) {
   const oldRng = SB.rng;
   const STEP = 0.1;
@@ -59,6 +62,8 @@ export function run({ SB, check, sandbox }) {
   }
 
   try {
+    runOfflineIdle({ SB, check });
+    runOfflineSharedInputs({ SB, check });
     const base = runOne();
     const before = JSON.parse(JSON.stringify(base));
     const ref = JSON.parse(JSON.stringify(before));
