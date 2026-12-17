@@ -240,15 +240,17 @@ assert 'if (SB.onboarding && SB.onboarding.start) SB.onboarding.start(S);' in _g
 assert 'maybeTabUnlockPopups(S);' in _gm, '包内 game.js 的解锁叙事自动弹没接回去'
 
 _cfg = _read('src/config.js')
-assert "VERSION: 'Ver1.4.5'" in _cfg, '包内 config.js 版本号不是 Ver1.4.5'
+assert "VERSION: 'Ver1.5.2'" in _cfg, '包内 config.js 版本号不是 Ver1.5.2'
 
 # ---------- 更新日志本地化守卫（2026-11-06） ----------
 # CFG.CHANGELOG 的 items 已全部改成 i18n 语义 key：中文基准在
 # src/locales/zh-CN.js（进 TapTap 包），英文在 electron/locales/en-US.js
 #（Electron 专属，按规范不进包，故从 REPO 读）。旧守卫逐字搜中文串，
 # key 化后必然失效，这里改成「结构 + key + 双语资源」四重校验：
-#   ① 33 个版本都在（Ver1.4.5 + Ver1.4.4 + Ver1.4.3 + Ver1.4.2 + Ver1.4.1 + Ver1.4.0 + Ver1.3.2 + Ver1.3.1 + Ver1.3.0 + Ver1.2.4 + Ver1.2.3 + Ver1.2.2 + Ver1.2.1 + Ver1.2.0 + Ver1.1.1 + Ver1.1.0 + Ver1.0.17…Ver1.0.1），CHANGELOG 段剥注释后不含任何汉字（无中文硬编码回潮）；
-#   ② 恰 192 条语义 key、互不重复（Ver1.4.1 为 168 条；Ver1.4.2 追加 tide_perk_detail /
+#   ① 38 个版本都在（Ver1.5.2 + Ver1.5.1 + Ver1.5.0 + Ver1.4.7 + Ver1.4.6 + Ver1.4.5 + Ver1.4.4 + Ver1.4.3 + Ver1.4.2 + Ver1.4.1 + Ver1.4.0 + Ver1.3.2 + Ver1.3.1 + Ver1.3.0 + Ver1.2.4 + Ver1.2.3 + Ver1.2.2 + Ver1.2.1 + Ver1.2.0 + Ver1.1.1 + Ver1.1.0 + Ver1.0.17…Ver1.0.1），CHANGELOG 段剥注释后不含任何汉字（无中文硬编码回潮）；
+#      ⚠️ 2026-12-06：Ver1.4.8 / Ver1.4.9 只打过包、从未上传（上次上线 Ver1.4.7），
+#      两段已撤、内容并入 Ver1.5.0；不要再把它们当独立版本段加回来。
+#   ② 恰 214 条语义 key、互不重复（Ver1.4.1 为 168 条；Ver1.4.2 追加 tide_perk_detail /
 #      ui.perk_detail_toggle / balance.gene_half 3 条 + 11-27 第二批 4 条
 #      （veil_four_new / ascension_persist / civic_unlock_icons / village_mobile_jump）：
 #      168+3+4=175。Ver1.4.3 再追加 7 条（craft_track_jump / stardust_sticky_balance /
@@ -259,16 +261,26 @@ assert "VERSION: 'Ver1.4.5'" in _cfg, '包内 config.js 版本号不是 Ver1.4.5
 #      meta_quick_exchange / challenge_tier_nan）：183+5=188。
 #      Ver1.4.5 追加 4 条（heritage_reroll / crisis_legacy / building_afford_rebuild /
 #      era11_open）：188+4=192。
+#      Ver1.4.6 追加 1 条（probe_after_dyson）：192+1=193。
+#      Ver1.4.7 追加 2 条（probe_progress / launch_countdown）：193+2=195。
+#      Ver1.4.8 追加 1 条（buy_button_height）：195+1=196。
+#      Ver1.4.8（buy_button_height 1 条）+ Ver1.4.9（darkmatter_ring_scale /
+#      darkmatter_ring_state 2 条）从未上传，2026-12-06 连同原 Ver1.5.0 三条一起并入
+#      Ver1.5.0，另补登记按钮二次修 buy_button_grid：195+7=202。
+#      Ver1.5.1 追加 7 条：2026-12-06 上次上传之后的四条玩家可见改动
+#      （challenge_next_tier / skydrill_stalled / ascension_challenge / auto_tree）
+#      + 虚境升华开闸三条（void_open / void_domains / void_wonders）202+7=209；
+#      + Ver1.5.2 五条（era12_open / badge_thumb / idle_render / resbar_patch / starmap_nav）：209+5=214。
 #      另 6 条实装但用户拍板不写进对外日志、词条留在词库、此处不计入：
 #      finale_ascension_open / chrono.multi_house / ui.unity_progress（Ver1.4.2 期）；
 #      i18n_leftover_chinese / void_map_labels / save_import_async（Ver1.4.3 期）；
-#   ③ 包内 zh-CN 与仓库 en-US 都含这 192 个 key 且译文非空；
+#   ③ 包内 zh-CN 与仓库 en-US 都含这 214 个 key 且译文非空；
 #   ④ 中英文都没有未烘焙的 {placeholder}，且废弃的机械 key 不再被引用。
 import re as _re
 import json as _json
 
 # Ver1.0.18 / Ver1.0.19 只封包、从未上线，已收编进 Ver1.1.0 段，不再作为独立段存在。
-_expected_versions = ['Ver1.4.5', 'Ver1.4.4', 'Ver1.4.3', 'Ver1.4.2', 'Ver1.4.1', 'Ver1.4.0', 'Ver1.3.2', 'Ver1.3.1', 'Ver1.3.0', 'Ver1.2.4', 'Ver1.2.3', 'Ver1.2.2', 'Ver1.2.1', 'Ver1.2.0', 'Ver1.1.1', 'Ver1.1.0'] + ['Ver1.0.%d' % _n for _n in range(17, 0, -1)]
+_expected_versions = ['Ver1.5.2', 'Ver1.5.1', 'Ver1.5.0', 'Ver1.4.7', 'Ver1.4.6', 'Ver1.4.5', 'Ver1.4.4', 'Ver1.4.3', 'Ver1.4.2', 'Ver1.4.1', 'Ver1.4.0', 'Ver1.3.2', 'Ver1.3.1', 'Ver1.3.0', 'Ver1.2.4', 'Ver1.2.3', 'Ver1.2.2', 'Ver1.2.1', 'Ver1.2.0', 'Ver1.1.1', 'Ver1.1.0'] + ['Ver1.0.%d' % _n for _n in range(17, 0, -1)]
 for _v in _expected_versions:
     assert "v: '%s'" % _v in _cfg, '包内 config.js 更新日志缺 %s 条目' % _v
 
@@ -291,8 +303,8 @@ _chg_code = _re.sub(r'//[^\n]*', '', _chg_code)
 assert not _re.search(r'[\u4e00-\u9fff]', _chg_code), \
     '包内 config.js 的 CHANGELOG 仍残留中文硬编码条目（应先登记再引用 key）'
 _chg_keys = _re.findall(r"'((?:changelog|ui\.footer)\.[a-z0-9_.]+)'", _chg_body)
-assert len(_chg_keys) == 192, '包内 config.js 更新日志 key 数应为 192，实为 %d' % len(_chg_keys)
-assert len(set(_chg_keys)) == 192, '包内 config.js 更新日志有重复 key'
+assert len(_chg_keys) == 214, '包内 config.js 更新日志 key 数应为 214，实为 %d' % len(_chg_keys)
+assert len(set(_chg_keys)) == 214, '包内 config.js 更新日志有重复 key'
 
 def _strip_js_block_comments(_txt):
     """词库是 JS 对象字面量，允许 /* */ 注释；json.loads 不接受。
@@ -364,7 +376,7 @@ for _old_key in ['ui.render.anonymous_function.leaderboard',
 for _new_key in ['ui.footer.leaderboard_button', 'ui.footer.changelog_button']:
     assert _new_key in _idx, '包内 index.html 缺页脚语义 key: ' + _new_key
 assert '活动礼包码直接领取' not in _cfg, '包内 config.js 仍残留礼包码那条公开日志（用户要求删）'
-print('更新日志本地化守卫: OK (33 版本 / 192 key / zh-CN + en-US 双语齐全 / 无占位符 / 无废弃 key)')
+print('更新日志本地化守卫: OK (38 版本 / 214 key / zh-CN + en-US 双语齐全 / 无占位符 / 无废弃 key)')
 
 # ---------- 存档诊断 + 三个 P0（2026-10-29 / Ver1.0.4）----------
 # 这一批全是「玩家报存档没了」的对策，任何一条漏进包里都等于白改，所以逐条钉死。

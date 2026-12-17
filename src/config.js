@@ -22,7 +22,7 @@
      *   对外文案 / TapTap 版本描述 / README 三处必须同口径。
      * ⚠️ 更新日志系统 2026-10-25 曾被整体删除（CFG.CHANGELOG、自动弹窗、页脚按钮与面板、
      *   meta.seenVersion）；2026-10-27 用户要求恢复，四处一并重建。 */
-    VERSION: 'Ver1.4.5',
+    VERSION: 'Ver1.5.2',
     /* ⚠️ 2026-10-28：Ver1.0.4-test 那三个 TEST_* 开关（静默启动 / 触摸水波纹 / 按下即关）
      *   已按用户拍板**整段摘除**，不再以「置 false」形式留在配置里 —— 留在表里就还有被
      *   误开的风险，也会让 `_repack.py` 的版本名一致性断言失去意义。
@@ -33,6 +33,110 @@
      *   玩家点开面板后才写回 seenVersion 熄灯。
      * 老存档 meta 里没有 seenVersion ⇒ 恢复后第一次进入会亮红点，符合预期。 */
     CHANGELOG: [
+      /* Ver1.5.2（2026-12-17）本段对外 5 条 = 上次实际上传 Ver1.5.1（TapTap V-20261210，
+       * 12-11 起）之后的全部玩家可见改动。
+       * ① ERA12 开闸：星海边疆 / 宇宙常数编辑 / 升维三项开放研究（UNRELEASED_TECHS 清空）
+       *    → changelog.tech.era12_open；
+       * ② 成就/挑战徽章 31 张改缩略图，包体减约 30MB → changelog.perf.badge_thumb；
+       * ③ 切后台/挂机自动停绘省电 → changelog.perf.idle_render；
+       * ④ 资源栏增量刷新防卡顿 → changelog.perf.resbar_patch；
+       * ⑤ 星图高度自适应修复 + 科技树纪元跳转不整页重绘 → changelog.perf.starmap_nav。
+       * ⚠️ 本段 5 条；全数组 key 计数 209+5=214（_repack.py 断言已同步）。 */
+      { v: 'Ver1.5.2', date: '2026-12-17', items: [
+        'changelog.tech.era12_open',
+        'changelog.perf.badge_thumb',
+        'changelog.perf.idle_render',
+        'changelog.perf.resbar_patch',
+        'changelog.perf.starmap_nav'
+      ] },
+      /* Ver1.5.1（2026-12-10）本段对外 7 条 = 上次实际上传 Ver1.5.0（TapTap V-20261206，
+       * 12-06）之后的全部玩家可见改动，一次性补齐。
+       * ① 无限档挑战通关后可直接开下一档（破壳面板 + 完成弹窗两处）
+       *    → changelog.ui.challenge_next_tier；
+       * ② 深空钻机「余流够却停摆」浮点误判 + 面板自相矛盾的余流文案
+       *    → changelog.fix.skydrill_stalled；
+       * ③ 飞升挑战「达标不算完成 / 轮回打回旧档」账本修复 + 幽灵卡显示
+       *    → changelog.fix.ascension_challenge；
+       * ④ 轮回页与星屑页双树自动升级（节点解锁 + 开关）
+       *    → changelog.ui.auto_tree；
+       * ⑤ 路径开闸：VOID_PLAYABLE 由 false 切 true（五领域赐福 / 领域等级 / 煌皇三奇观 /
+       *    四张虚境信条同时进生产结算），OPENABLE_IDS 补 'vo'，帷幕卡去掉 wip + preview
+       *    两枚标记 ⇒ 掀幕确认面板的可选池变成 si / vo / gn 三条自选。
+       *    → changelog.veil.void_open；
+       * ⑥ 五个领域的实际数值（探索 1 点随机点亮、升级 3 / 5 点；各领域三档加成）。
+       *    → changelog.veil.void_domains；
+       * ⑦ 无信宫廷（煌皇）三座跨轮回奇观与它们的造价 / 效果。
+       *    → changelog.veil.void_wonders；
+       * ⚠️ 本段 7 条；全数组 key 计数 202+7=209（_repack.py 断言同步）。
+       * ⚠️ 数值均沿用既有实装值（未被本次开闸改动）：探索 1 点 / 升级 3、5 点 /
+       *    领域三档 30·50·70 与 50·100·200 / 三奇观各 1000 材料。要调倍率属标定，
+       *    等用户拍板，别顺手改。 */
+      { v: 'Ver1.5.1', date: '2026-12-10', items: [
+        'changelog.ui.challenge_next_tier',
+        'changelog.fix.skydrill_stalled',
+        'changelog.fix.ascension_challenge',
+        'changelog.ui.auto_tree',
+        'changelog.veil.void_open',
+        'changelog.veil.void_domains',
+        'changelog.veil.void_wonders'
+      ] },
+      /* Ver1.5.0（2026-12-06）本段对外 7 条 = 上次上线 Ver1.4.7 之后的全部改动。
+       * ⚠️ Ver1.4.8 / Ver1.4.9 只打过包、从未上传，故并入本段，不再作为独立版本段存在。
+       * ① 建筑按钮忽高忽低：原「升级 + 成本」一整条可折行文本卡在 158px 临界，
+       *    数字位数一变就在 2↔3 行间跳；改为动作词固定列 + 每项成本各占一行。
+       *    → changelog.fix.buy_button_height（文案已按最终结构改写）；
+       * ② 建筑按钮二次修：第一版把按钮从 44px 撑到 50.2px（玩家截图不接受），
+       *    现改 CSS Grid：动作词 26px 固定列、成本列 minmax(0,1fr)，2 项恒 44px。
+       *    → changelog.fix.buy_button_grid；
+       * ③ 太阳星环暗物质档「升了级不生效」：固定 0.01/s ⇒ 每级 0.001/s 随等级走；
+       *    且产量按「θ 还能烧多久」结算，在线/离线一致。
+       *    → changelog.fix.darkmatter_ring_scale；
+       * ④ 暗物质「在生产但看不出来」：θ 行补扣料分项、星环卡片写运行态、暗物质行旁路解锁。
+       *    → changelog.ui.darkmatter_ring_state；
+       * ⑤ 暗物质饥荒：三档飞升挑战。星环暗物质档停用、仓储上限减半，探针周期按档
+       *    +300% / +500% / +1000%；单轮回累计 5,000 / 20,000 / 50,000 暗物质通关。
+       *    奖励永久暗物质产出 +10% / +20% / +30%。
+       *    → changelog.challenge.dark_famine；
+       * ⑥ 殖民船：一款后泰拉角色扮演游戏：三档飞升挑战。船团造价 +100% / +200% / +500%，
+       *    一次飞升周期建成 10 / 20 / 30 座船团通关；奖励船团暗物质加成 +50% / +100% / +200%。
+       *    → changelog.challenge.armada_flotilla；
+       * ⑦ 无尽天灾：无限档飞升挑战。七阶敌国与终末天灾规模每档 +50%（含天灾），
+       *    击败终末天灾通关；奖励永久总军力产出 +10% / +20% / +30%……无限叠加。
+       *    → changelog.challenge.eternal_crisis。
+       * ⚠️ 本段 7 条；Ver1.4.8 / Ver1.4.9 段已撤；全数组 key 计数 195+7=202（_repack.py 断言同步）。 */
+      { v: 'Ver1.5.0', date: '2026-12-06', items: [
+        'changelog.fix.buy_button_height',
+        'changelog.fix.buy_button_grid',
+        'changelog.fix.darkmatter_ring_scale',
+        'changelog.ui.darkmatter_ring_state',
+        'changelog.challenge.dark_famine',
+        'changelog.challenge.armada_flotilla',
+        'changelog.challenge.eternal_crisis'
+      ] },
+      /* Ver1.4.7（2026-12-04）本段对外 2 条：
+       * ① 探针模式的发射进度条一直显示 0%（切换前跑过帆的话会冻结在一个假值上）。
+       *    原因：面板只按「节点/帆」两档去读计时余数，探针的余数存在第三格里，面板从来没读过
+       *    ⇒ 600 秒周期里完全看不出在生产。现改为按当前模式读对应余数（与结算同源）。
+       *    → changelog.fix.probe_progress；
+       * ② 发射场进度条改为倒计时：太阳帆/节点显示「距下一个 3.4s」，深空探针显示「05:12」
+       *    （600 秒周期下百分比每 6 秒才跳一次，等于没反馈）；左列同时显示当前目标与累计存量
+       *    （帆 / 节点 / 探针），竣工停机时显示「已停机」。
+       *    → changelog.ui.launch_countdown。
+       * ⚠️ 本段 2 条；全数组 key 计数 193+2=195（_repack.py 断言同步）。 */
+      { v: 'Ver1.4.7', date: '2026-12-04', items: [
+        'changelog.fix.probe_progress',
+        'changelog.ui.launch_countdown'
+      ] },
+      /* Ver1.4.6（2026-12-04）本段对外 1 条：
+       * ① 戴森球竣工后深空探针发不出去。停机门本来就给探针留了例外（tick 2f / rates 都判了
+       *    launchProbeMode），但热液分配 hydroAlloc 只读 dysonFull 就把发射场需求归零
+       *    ⇒ europaRate=0，满供门恒假 ⇒ 探针一枚也发不出。现补上同一例外，
+       *    并让缺料徽标与「已竣工 · 自动停机」面板同步按模式走。
+       *    → changelog.fix.probe_after_dyson。
+       * ⚠️ 本段 1 条；全数组 key 计数 192+1=193（_repack.py 断言同步）。 */
+      { v: 'Ver1.4.6', date: '2026-12-04', items: [
+        'changelog.fix.probe_after_dyson'
+      ] },
       /* Ver1.4.5（2026-12-03）本段对外 4 条，逐条对应：
        * ① 传承三选一新增「重抽」：次数住 meta（跨普通轮回保留、开局 0），看广告 +3 不设上限，
        *    星屑商店 50 星屑节点「重抽印记」在每次发新榜时 +1；掀幕清账。重抽本身不自增。
@@ -489,16 +593,11 @@
       ] }
     ],
     /* ---- 未发布科技名单 ----
-     * 2026-12-03 用户拍板：**ERA11 深空六项全部开放研究**（从本名单移除）。
-     * ERA12 三项（starfrontier / constant_edit / ascend_dimension）继续锁，等结局内容做完再开。
-     * ⚠️ 只挡 canStudy / studyBlocked 两个「研究」口，**不改名字显隐**：
-     *    名字仍由 metOf（尤里卡）控制 —— 飞升玩家开了路径后，深空三项的 pathOpened
-     *    尤里卡成立，名字照常亮出；era12 三项则点了研究会被挡（status「暂不可研究」+ title 说明）。
-     * ⚠️ 开放 era11 后 relativistic_weapon（era11 的 key）可被研成 ⇒ era11 done ⇒
-     *    玩家会推进到 era12。era12 零 key ⇒ advanceEra 的 p.era>=E.length 自然停，
-     *    抵达即终点；三项仍锁 ⇒ 玩家停在 Ω 纪元看到「后续版本推出」的预告，正是预期。
-     * 发布时：清空本数组即可，tech.js 两处判据自动放行，无需改代码。 */
-    UNRELEASED_TECHS: ['starfrontier', 'constant_edit', 'ascend_dimension'],
+     * 2026-12-17 用户拍板「开放」：**全数组清空，ERA12 三项（starfrontier 星海边疆 /
+     * constant_edit 宇宙常数编辑 / ascend_dimension 升维）随 Ver1.5.2 一并开放研究**。
+     * 历史：2026-12-03 开放 ERA11 深空六项；本开关自此再无存量锁项。
+     * tech.js 两处判据读本数组自动放行；保留空数组与注释作发布开关位，下次加新纪元复用。 */
+    UNRELEASED_TECHS: [],
     // ---- ERA9 星海终局常量 ----
     /* SUNSAIL_HYDRO：太阳帆（星图累加器，s.sunSails，无限）每帆每秒供给的热液能（用户 2026-10-19 确认：0.1→0.05）。
      *   进 hydro 供给侧，与核热厂/泰坦气云并联相加（economy.hydroAlloc sunSailSupply）。 */
@@ -506,12 +605,17 @@
     /* ERA11/12 深空探针（2026-11-23 实装，spec §3.1 用户拍板）：
      *   PROBE_CYCLE   —— 发射节律 600 秒/枚（10 分钟），不走 launchCycleOf 的矢量控制压减（探针固定节律）。
      *   PROBE_DARK    —— 每枚探针每秒产暗物质（本局内按枚累加、每枚持续产，×dt 写池）。
-     *   RING_DARK     —— 恒星锻炉开启后太阳星环每秒产暗物质。
+     *   RING_DARK     —— 恒星锻炉开启后太阳星环**每级**每秒产暗物质（2026-12-04 用户拍板
+     *                   「要跟等级走」：原先是与等级无关的固定 0.01/s，从 1 级升到 40 级
+     *                   速率一动都不动，玩家体感就是「升了没用」⇒ 改成乘 lvl.solar_ring）。
+     *                   0.001/级 ⇒ 10 级 = 0.01（与旧固定值持平）、40 级 = 0.04。
      *   RING_HYDRO / RING_THETA —— 恒星锻炉开启后太阳星环每秒耗热液能 / θ金属（关闭时保留原 θ 产出）。
+     *                   ⚠️ 这两项**与等级无关**（用户 2026-12-04 拍「留」：200/s θ 对 2/s 自产的
+     *                   百倍缺口刻意保留，用于把「环要开档就必须先垫 θ」做成真实取舍）。
      * ⚠️ 全部为用户已拍板值，标定权限仍在用户，此处只做落点。 */
     PROBE_CYCLE: 600,
     PROBE_DARK: 0.005,
-    RING_DARK: 0.01,
+    RING_DARK: 0.001,
     RING_HYDRO: 100,
     RING_THETA: 200,
     // ---- 天壳 ----
@@ -724,6 +828,9 @@
     challengeTotalWarDoctrine: '0',   // 核战教条 — 挑战完成
     challengeRaider: '0',             // 劫掠成性 — 挑战完成
     challengeConqueror: '0',          // 征服者 — 三档全通
+    challengeDarkFamine: '0',         // 暗物质饥荒 — 三档全通（占位，仅本地账本）
+    challengeArmadaFlotilla: '0',     // 殖民船 — 三档全通（占位，仅本地账本）
+    challengeEternalCrisis: '0',      // 无尽天灾 — 无限档首通（占位，仅本地账本）
     /* —— 轻车熟路 53 条（bld_* 从 SB.BUILDINGS 派生，键与建筑 id 一一对应）——
      * 口径：该建筑跨周目累计购买等级 ≥100（唯一购买漏斗 habitat.build 的 s.lvl[id]++）。 */
     bld_kelp: '0',            // 深海藻场：轻车熟路
