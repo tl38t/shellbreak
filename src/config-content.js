@@ -97,7 +97,7 @@
      *   ⚠️ 有上限（不标 kind:'craft'）：CAP_BASE.darkmatter=10，压舱仓 +10/级、大灯塔后灯塔 +5/级。
      *   storageEra=11 ⇒ 海潮方碑白名单不含、物流仓(era≤7)/城堡(era≤3)/三扩容(capEra≤6)全失效，
      *   只走压舱仓+（大灯塔后）灯塔一条线（spec §5.1 可达性已静态验算）。 */
-    darkmatter: { name: '暗物质', short: '暗', unlock: { tech: 'deep_space' }, storageEra: 11 },
+    darkmatter: { name: '暗物质', short: '暗', unlock: { tech: 'deep_space' }, unlockAny: ['stellar_smelting'], storageEra: 11 },
     /* 科技（科技点）：门控挂在「结绳」(writing) 上，而不是「书写」(scholarT)。
      * 学者职业由免费项结绳解锁、且科技面板在结绳完成时才开门——这正是玩家
      * 开始产出/消耗科技点的时点。若挂在 scholarT，整段前期（凿珊瑚/采石/种植/
@@ -685,7 +685,7 @@
      *    war.js 汇总后 1+Σbonus），不新造乘区。太阳星环开关与全产+20% 在 P3 接线。 */
     { id: 'upg_stellar_forge', name: '恒星锻炉', need: 'stellar_smelting',
       cost: { darkmatter: 30, thinafilm: 1000, tiplate: 50000 },
-      desc: '太阳星环改为可开关：开时消耗 100 热液能 + 200 θ金属/秒，产 0.01 暗物质/秒；关闭时保留原 θ 产出。' },
+      desc: '太阳星环改为可开关：开时消耗 100 热液能 + 200 θ金属/秒，每级每秒产 0.001 暗物质（随星环等级线性增长）；关闭时保留原 θ 产出。' },
     { id: 'upg_jupiter_cannon', name: '朱庇特大炮', need: 'relativistic_weapon',
       militaryEnemyScaleDamageBonus: 1.5,
       cost: { darkmatter: 500 },

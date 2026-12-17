@@ -413,10 +413,24 @@
     /* ERA2-7 扩卡（2026-10-22）：按纪元闸门的奇观减耗（征夫发役 cap3 / 王室特许 cap5，各 −20%）。
      * 仅对该 cap 覆盖纪元内的奇观生效，与 cardWonderBuildSave 相加后统一进 (1 − save)。 */
     var saveEra = (SB.civic && SB.civic.cardWonderBuildSaveEra) ? SB.civic.cardWonderBuildSaveEra(s, w.era) : 0;
+    /* 殖民船（原星海船团）挑战（2026-12-06）：本轮**只**给恒星际移民船团加价 +100/200/500%，
+     * 其它奇观一律不碰。⛔ 必须放在 discountedCost 这一个函数里 —— 面板显示、实扣、
+     * 可建造判定三处全部读它，另写一份就会出现「面板写原价、实扣加价」的撒谎。
+     * 读 active() 而非裸 s.challenge：达标结算后加价自动消失，不需要解除标志。
+     * +100% ⇒ ×2，+200% ⇒ ×3，+500% ⇒ ×6，与 tiers[].armadaCostExtra 同式。 */
+    var flotillaExtra = 0;
+    if (id === 'starship_armada' && SB.challenges && SB.challenges.active && SB.challenges.activeTier) {
+      var _ac = SB.challenges.active(s);
+      if (_ac && _ac.id === 'armada_flotilla') {
+        var _at = SB.challenges.activeTier(s);
+        flotillaExtra = Number(_at && _at.armadaCostExtra) || 0;
+      }
+    }
     var mul = Math.max(0, 1 - 0.05 * lv) * Math.max(0, 1 - save - saveEra)
       * (SB.faith && SB.faith.wonderCostMul ? SB.faith.wonderCostMul(s) : 1)
       /* 硅基承续 · 鳍 LV3（2026-11-17）：奇观建造消耗 −30%（独立乘区，与蓝图/政策卡折扣相乘）。 */
-      * (SB.veilFx ? (1 - SB.veilFx.wonderSave()) : 1);
+      * (SB.veilFx ? (1 - SB.veilFx.wonderSave()) : 1)
+      * (1 + flotillaExtra);
     var cost = SB.economy && SB.economy.scaffoldAdjustedCost
       ? SB.economy.scaffoldAdjustedCost(s, w.cost) : w.cost;
     var out = {}, k;

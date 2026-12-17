@@ -365,12 +365,20 @@
     }
     var _ringDark = solarRingDarkRate(s, s._hydroFlow);
     if (_ringDark > 0) {
-      /* 满供才扣 θ（与 solarRingDarkRate 的同源判据：rate>0 ⟺ 热液满供且 θ 够）；
-       * 用 min 钳底防浮点扣负。原 θ 产出由 thetaFlow 的 solarRingOut 决定——
-       * 暗物质档开启时不额外产原 θ（改在 rates 的 thetaMetal 行按开关归零）。 */
-      var _ringTheta = solarRingDarkThetaNeed(s) * dt;
-      s.res.thetaMetal = Math.max(0, (s.res.thetaMetal || 0) - _ringTheta);
-      addRes(s, 'darkmatter', _ringDark * dt);
+      /* 满供才扣 θ（与 solarRingDarkRate 的同源判据：rate>0 ⟺ 热液满供且 θ 有余）；
+       * 原 θ 产出由 thetaFlow 的 solarRingOut 决定——暗物质档开启时不额外产原 θ
+       * （改在 rates 的 thetaMetal 行按开关归零）。
+       * ⚠️ 2026-12-04：按「θ 还能支撑多久」结算，不再整拍判定。
+       *   旧写法 `_ringTheta = need*dt` + 整拍门 ⇒ θ 不足 200 就整拍不产，而 dt 越大
+       *   单拍能烧的 θ 越多 ⇒ 产量由拍长决定（dt=1 在线 0.07 vs dt=60 离线 3.00，差 43 倍）。
+       *   _on = min(dt, θ/need)：扣料与产出同乘 _on ⇒ 与 dt 严格无关，尾秒只烧剩下的那点。 */
+      var _need = solarRingDarkThetaNeed(s) || 0;
+      var _have = _need > 0 ? Math.max(0, (s.res.thetaMetal || 0)) / _need : 0;
+      var _on = Math.min(dt, _have);
+      if (_on > 0) {
+        s.res.thetaMetal = Math.max(0, (s.res.thetaMetal || 0) - _need * _on);
+        addRes(s, 'darkmatter', _ringDark * _on);
+      }
     }
 
     /* ── 2g) 戴森竣工 / 半程判定（2026-11-21 从 2f 的 running 块移出）────────────

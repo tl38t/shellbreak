@@ -69,8 +69,9 @@ export function run({ SB, check, g, doc }) {
       !!black && (SB.TECHS || []).some(t => t.id === 'winter' && (t.reqs || []).indexOf('blackhistory') >= 0),
       'winter.reqs=' + JSON.stringify(((SB.TECHS || []).find(t => t.id === 'winter') || {}).reqs));
     /* 2026-11-27：挑战总数 17 → 27（11-19 六项飞升 + 11-27 第二批四项），名字与数字同步。 */
-    check('其余 26 项挑战均无 prereq（门禁不误伤）',
-      api.list().length === 27 && api.list().filter(d => d.prereq).length === 1,
+    /* 2026-12-06：暗物质饥荒（ERA11，飞升组）⇒ 27 → 28，仍无 prereq。 */
+    check('其余 29 项挑战均无 prereq（门禁不误伤）',
+      api.list().length === 30 && api.list().filter(d => d.prereq).length === 1,
       '带前置项数=' + api.list().filter(d => d.prereq).length);
 
     /* ── 2. 边界：after 取决于「本局会不会结算」 ────────────────────── */

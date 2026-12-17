@@ -372,8 +372,10 @@
 
   var PATH_IDS = ['si', 'vo', 'gn'];   // 三条飞升路径：硅基承续 / 虚境升华 / 生命织章
 
-  /* 可开启路径真源：硅基承续与生命织章可解锁；虚境升华当前仅提供只读预览。 */
-  var OPENABLE_IDS = ['si', 'gn'];
+  /* 可开启路径真源：三条路径全部已实装，玩家每次掀幕在未开启的里自选一条。
+   * 2026-12-10 用户拍板开放虚境升华（此前只提供只读预览）⇒ 'vo' 从预览池转入本表。
+   * ⚠️ 顺序即确认面板的默认选中项（第一项），历史顺序 si → vo → gn 保持不变。 */
+  var OPENABLE_IDS = ['si', 'vo', 'gn'];
 
   /* ── 帷幕周期账（唯一真源）────────────────────────────────────────────────
    * 2026-11-17 修「首次掀幕死锁」：`emptyMeta()` 的 `veil` 必须是 null（#4 口径 A 的
@@ -462,8 +464,8 @@
     var opened = (v && v.paths && v.paths.opened) || [];
     var count = ((v && v.count) || 0) + 1;   // 本次掀幕后的重数
     var unopened = PATH_IDS.filter(function (p) { return opened.indexOf(p) < 0; });
-    /* 玩家可选池 = 已实装（OPENABLE_IDS）且尚未开启。2026-11-18 改为玩家自选：
-     * 当前 si / gn 在池里；vo 仍是只读预览。已开启的路径会从可选池移除，
+    /* 玩家可选池 = 已实装（OPENABLE_IDS）且尚未开启。2026-11-18 改为玩家自选；
+     * 2026-12-10 起三条路径全在池里（si / vo / gn），已开启的路径会从可选池移除，
      * 若池空则不开放新路径但照常掀幕（用户拍板「没可选就不开」）。选哪条由 doVeil
      * 的 chooseId 决定，这里只负责把池交给确认面板渲染单选区。 */
     var selectable = OPENABLE_IDS.filter(function (p) { return opened.indexOf(p) < 0; });
@@ -578,7 +580,11 @@
      *    等于连奖励一起撤；成就墙的挑战章却照旧保留 ⇒「章在、效果没了」。
      *    现口径：普通挑战与飞升挑战的档位、永久奖励、挑战页标记一律跨幕保留；
      *    玩家仍可重打刷榜（award 的 replay 分支不发奖、不写账）。 */
-    meta.challengePopupPending = null;
+    /* ⚠️ 2026-12-08：不再无条件清 challengePopupPending。
+     *   发奖（award）写 pending → 主循环 flush 弹窗，两者之间若玩家点了掀幕/飞升，
+     *   旧代码在这里把 pending 抹掉 ⇒ 弹窗永久丢失，玩家「不知道挑战已完成」。
+     *   pending 本就是「一次性待弹事件」，flush 消费后会自己清；这里保留它，
+     *   让新局第一帧照常弹出。已展示过的 pending 早已是 null，不会重复弹。 */
     // veil 自身：点数余额跨重保留；本重飞升树重买、周期账归零，count +1 只增不减
     v.perks = {};
     v.cycleTide = 0;
@@ -586,7 +592,9 @@
 
     // ④ 把本周期新得点数加进可用余额；按分取整，兼容广告奖励的 0.1 点增量。
     v.count = (v.count || 0) + 1;
-    if (meta.armada && typeof meta.armada === 'object') meta.armada.cycleCount = 0;
+    /* ⚠️ 2026-12-08：cycleCount 清零从 ④ 挪到 ⑤.5 evaluate 之后（见下）。
+     *   殖民船《一次飞升建成 N 座船团》的计数就存在这里；原顺序「先清零、后判定」
+     *   使飞升那一刻 count 已被抹成 1（本局），达标永远判不出 ⇒ 飞升不帮通关反打回 1/20。 */
     var carriedPoints = Number(v.points);
     if (!isFinite(carriedPoints) || carriedPoints < 0) carriedPoints = 0;
     v.points = Math.round((carriedPoints + gained) * 100) / 100;
@@ -600,8 +608,8 @@
      * 终点判定从「研成《掀起帘幕》」改回「掀幕成功」：只有走到这里（玩家真的点了
      * 底栏《掀起帘幕》按钮、前面所有门槛都过了）才把 veilDone=true 交给 evaluate。
      * 时机两点都要卡准：
-     *   ① 必须在 ③ 清场（含 challengePopupPending=null）之后 —— 否则 award 刚写的
-     *      完成面板会被清掉，玩家看不到「挑战完成」。
+     *   ① 必须在 ③ 清场之后 —— 2026-12-08 起 ③ 已不再清 challengePopupPending，
+     *      所以本段 award 刚写的完成面板不会被抹掉。
      *   ② 必须在 ⑥ startRun() 之前 —— 否则 s.challenge 被 freshRun 冲掉，无从判定。
      * veilDone 走参数透传（不写 s）：evaluate→award→goalMet 只认第三参，
      * 主循环 / 离线补算 / AI 都只传两参 ⇒ 研成科技本身不会再触发通关。
@@ -612,6 +620,10 @@
      *    未达成则 award 返回 null、不写账，破壳型补判仍走 sealRun 的既有门槛。 */
     if (SB.challenges && SB.challenges.evaluate && s.challenge)
       SB.challenges.evaluate(s, meta, true);
+    /* ⚠️ 2026-12-08：船团周期计数在判定之后才清零（原因见 ④ 段注释）。
+     *   这样 evaluate 读到的仍是完整周期累计（真轮回次数 + 本局 1 座），
+     *   殖民船在掀幕这一刻能正常判达标、发奖；发奖后新周期从 0 重新起算。 */
+    if (meta.armada && typeof meta.armada === 'object') meta.armada.cycleCount = 0;
     /* 掀幕结束当前飞升挑战；beginAscensionCycle 传入的新挑战会由后续 startRun 写入账本。 */
     if (!(options && options.challenge)) meta.activeAscensionChallenge = null;
 
@@ -704,7 +716,7 @@
     meta.oldTideStelesEarnedTotal = 0;
     /* 政体被动卡解锁表与「采用过哪些政体」跨帷幕保留（2026-11-28 用户拍板）：
      * 与 doVeil 处同一理由——《美好旧日》承诺的是永久解锁，清掉等于奖励归零。 */
-    meta.challengePopupPending = null;
+    /* ⚠️ 2026-12-08：与 doVeil 同口径，不清未消费的完成提示（原因见 doVeil ③ 段）。 */
     meta.veilReady = false;
     if (meta.veil && typeof meta.veil === 'object') {
       meta.veil.perks = {};
@@ -1014,6 +1026,25 @@
     return m.autoResearch[kind];
   }
 
+  /* 跨周目商店自动升级开关（2026-12-08）：**买断走树 perk 节点**
+   *   轮回树根节点 autoTreeTide「轮回自转」100 轮回点 → meta.perks.autoTreeTide
+   *   星屑树 automation 根节点 starAutoTree「星屑自转」100 星屑 → meta.starPerks.starAutoTree
+   * 与 toggleAutoResearch 同构：meta 等级是买断事实源（不依赖当局 s.perk 快照），
+   * 开关默认关、玩家自己拨。这里**不碰任何余额**——扣费全在 buyPerk/buyStarPerk。 */
+  function toggleAutoTree(kind) {
+    if (kind !== 'tide' && kind !== 'star') return null;
+    var m = SB.game && SB.game.meta ? SB.game.meta() : null;
+    if (!m) return null;
+    var has = kind === 'tide'
+      ? !!(m.perks && m.perks.autoTreeTide > 0)
+      : !!(m.starPerks && m.starPerks.starAutoTree > 0);
+    if (!has) return null;
+    var onKey = kind === 'tide' ? 'autoTreeOnTide' : 'autoTreeOnStar';
+    m[onKey] = m[onKey] !== true;
+    SB.state.saveMeta(m);
+    return m[onKey];
+  }
+
   /* 当局是否已建立宗教（**周目内**状态）= 玩家写入了非空宗教名。
    * 与 meta.religionSeen 分工：religionEstablished 管**文案**（底栏按钮）；
    * meta.religionSeen 管**机制**（maybeReligionPopup 永久解锁）。
@@ -1063,6 +1094,7 @@
     exchangeStardustForTide: exchangeStardustForTide,
     exchangeRate: exchangeRate, exchangeMaxCount: exchangeMaxCount,
     applyPerk: applyPerk,
-    toggleAutoResearch: toggleAutoResearch
+    toggleAutoResearch: toggleAutoResearch,
+    toggleAutoTree: toggleAutoTree
   };
 })(typeof window !== 'undefined' ? window : globalThis);

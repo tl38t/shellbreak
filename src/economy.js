@@ -348,6 +348,15 @@
     if (done) m *= 1 + [0, 0.3, 0.5, 0.7][done];
     return m;
   }
+  /* 暗物质饥荒（dark_famine）：本轮暗物质仓储上限减半。
+   * ⚠️ 只压库存，不压 s.got 累计台账（addRes 先写库存再记 got）——通关目标读累计产出，
+   *    减半只影响「手里能攒多少」，不至于把 5000/20000/50000 的目标卡死。
+   * ⚠️ 读 active() 而非裸 s.challenge：挑战一旦结算就自动解除限制。 */
+  function darkFamineCapMul(s, k) {
+    if (k !== 'darkmatter' || !s || !SB.challenges || !SB.challenges.active) return 1;
+    var a = SB.challenges.active(s);
+    return (a && a.id === 'dark_famine') ? 0.5 : 1;
+  }
   /* 寸土寸金奖励：每完成一档，永久扩大所有有上限资源的仓储；starExplore 是结局阈值。 */
   function landGoldStorageCapMul(k) {
     if (k === 'starExplore') return 1;
@@ -427,7 +436,8 @@
         * _stor                                    /* 2026-10-31 仓储公司容量乘区 */
         * landGoldStorageCapMul(k)
         * veilOneWayStorageCapMul(k)
-        * veilCrampedCapMul(s, k);                 /* 繁盛市场今在此：本局限制 × 永久奖励 */
+        * veilCrampedCapMul(s, k)                  /* 繁盛市场今在此：本局限制 × 永久奖励 */
+        * darkFamineCapMul(s, k);                  /* 暗物质饥荒：暗物质仓储减半 */
     }
     /* 其余有上限资源：基础 + 压舱仓 + 通用扩容；表外资源已在上方直接返回 Infinity。 */
     /* ⚠️ **2026-09-28：这里少一对括号，把整条资源线的容量打成了 0。**
@@ -490,7 +500,8 @@
       * _stor                                  /* 2026-10-31 仓储公司容量乘区（starExplore 已在上方排除） */
       * landGoldStorageCapMul(k)
       * veilOneWayStorageCapMul(k)
-      * veilCrampedCapMul(s, k);               /* 繁盛市场今在此：本局限制 × 永久奖励 */
+      * veilCrampedCapMul(s, k)                /* 繁盛市场今在此：本局限制 × 永久奖励 */
+      * darkFamineCapMul(s, k);                /* 暗物质饥荒：暗物质仓储减半 */
     return (typeof cap === 'number' && isFinite(cap) && cap >= 0) ? cap : base;
   }
 
@@ -1525,7 +1536,21 @@
   function launchCycleOf(s) {
     /* ERA11 探针模式固定 600 秒/枚（spec §3.1 用户拍板「10 分钟一发」）：
      * 不吃《空间矢量控制》−2s / 政策卡 / perk 的节律压减——探针是独立档位，节律写死。 */
-    if (launchProbeMode(s)) return SB.CFG.PROBE_CYCLE || 600;
+    if (launchProbeMode(s)) {
+      var cyc = SB.CFG.PROBE_CYCLE || 600;
+      /* 暗物质饥荒（2026-12-06）：探针周期按档位 +300% / +500% / +1000%。
+       * 放在 launchCycleOf 而不是 tick/rates/UI 各乘一次 —— 倒计时、发枚数、
+       * 面板速率三处本来就共用这个函数，改一处即全同源。挑战结算后 active() 为 null，
+       * 自动恢复 600 秒，不需要额外的解除标志。 */
+      if (SB.challenges && SB.challenges.active && SB.challenges.activeTier) {
+        var _a = SB.challenges.active(s);
+        if (_a && _a.id === 'dark_famine') {
+          var _t = SB.challenges.activeTier(s);
+          cyc *= 1 + (Number(_t && _t.probeCycleExtra) || 0);
+        }
+      }
+      return cyc;
+    }
     var base = SB.CFG.LAUNCH_CYCLE || 10;
     var T = (SB.tech && SB.tech.mul) ? SB.tech.mul(s) : null;
     var add = (T ? (T.launchCycle || 0) : 0)
@@ -1547,8 +1572,19 @@
     var civicAllOut = SB.civic && SB.civic.govAllOutMul ? SB.civic.govAllOutMul(s) : 1;
     var cardResource = SB.civic && SB.civic.cardResOutMul ? SB.civic.cardResOutMul(s, 'darkmatter') : 1;
     var synaptic = SB.wonder && SB.wonder.synapticDarkmatterMul ? SB.wonder.synapticDarkmatterMul(s) : 1;
-    return (1 + armadaTenths / 1000) * (1 + (aperture ? 0.30 : 0))
-      * civicAllOut * cardResource * synaptic;
+    /* 暗物质饥荒永久奖励（2026-12-06 用户拍板 +10/20/30%）：与船团/透孔仪相乘，
+     * 两条产源（探针 + 星环）都走本函数，不存在「奖励只补一半」的分叉。
+     * 读 tierDone（跨局永久账本），不读本局 active —— 挑战结束后奖励要继续生效。 */
+    var famine = (SB.challenges && SB.challenges.tierDone) ? SB.challenges.tierDone('dark_famine', meta) : 0;
+    var famineMul = famine > 0 ? 1 + [0, 0.10, 0.20, 0.30][Math.min(3, famine)] : 1;
+    /* 殖民船永久奖励（2026-12-06 用户拍板 +50/100/200%）：只放大**船团那一座**的加成，
+     * 不碰透孔仪/政体/突触/饥荒的乘区。「船团的加成」= 每座 +10%（bonusTenths=100），
+     * 提高 50% ⇒ 每座变 +15%；因此把 bonusTenths 本身放大后除 1000，语义才对得上。
+     * 读 tierDone（跨局永久账本），与饥荒奖励同侧独立相乘。 */
+    var flotilla = (SB.challenges && SB.challenges.tierDone) ? SB.challenges.tierDone('armada_flotilla', meta) : 0;
+    var flotillaBoost = flotilla > 0 ? 1 + [0, 0.5, 1, 2][Math.min(3, flotilla)] : 1;
+    return (1 + armadaTenths * flotillaBoost / 1000) * (1 + (aperture ? 0.30 : 0))
+      * civicAllOut * cardResource * synaptic * famineMul;
   }
   /* 星屑商店专属乘区：只放大太阳帆带来的热液供给。 */
   function starSailHydroMul(s) {
@@ -1975,8 +2011,10 @@
     if (lv <= 0) return null;                     // 未建成
     if (launchActiveLvl(s, id) <= 0) return null;  // 本场被玩家停用
     /* 2026-11-21 竣工自动停机：这不是「缺料」，返回 null 免得 UI 弹出「断流」红字。
-     * 停机态由 UI 另读 dysonFull 出独立的「已竣工 · 自动停机」徽标。 */
-    if (dysonFull(s)) return null;
+     * 停机态由 UI 另读 dysonFull 出独立的「已竣工 · 自动停机」徽标。
+     * 2026-12-04（玩家反馈）：探针模式竣工后仍在发射 ⇒ 缺料判据必须照常工作，
+     * 否则探针因缺铀/缺热液停摆时静默无提示。与 tick 2f / rates / hydroAlloc 同源。 */
+    if (dysonFull(s) && !launchProbeMode(s)) return null;
     var runLvl = launchRunLvl(s);
     if (runLvl <= 0) return null;                 // 全场都停
     var HF = hydroAlloc(s, 1);                    // dt=1 ⇒ 各 rate 字段已是每秒口径
@@ -2102,8 +2140,13 @@
          * ERA10 市政（2026-10-20）：按**三座发射场启用等级总和**（欧罗巴 + 泰拉 + 恩克拉多斯星轨道发射场），
          *   单位耗流走 launchHydroPer(s)——政策卡《节能减耗》−50% 只在那一个函数里乘一次，
          *   本处/hydroAlloc 之外的 tick·rates 都不许自己再乘（三处同源铁律）。
-         *   2026-11-21：戴森双达标后发射场自动全停 ⇒ 不再占流（dysonFull 判据与 tick 2f 同源）。 */
-        europaL = dysonFull(s) ? 0 : launchRunLvl(s),
+         *   2026-11-21：戴森双达标后发射场自动全停 ⇒ 不再占流（dysonFull 判据与 tick 2f 同源）。
+         *   2026-12-04（玩家反馈）：**探针模式是竣工停机门的唯一例外**。原式只读 dysonFull，
+         *   竣工后 europaL=0 ⇒ europaRate=0，而 tick 2f / rates 的满供门是
+         *   `europaRate >= 等级 × launchHydroPer`（>0）⇒ 探针一枚也发不出去，
+         *   上游那两处的 `_probeMode` 例外形同虚设。判据与 tick 2f / rates 同源：
+         *   先用 launchProbeMode（含 deep_space 科技门与 launchMode 值双重校验）。 */
+        europaL = (dysonFull(s) && !launchProbeMode(s)) ? 0 : launchRunLvl(s),
         /* ERA9（2026-10-19）：星球重构机 G.E.E.K 运转耗（每 s 耗 40 热液能流）。
          *   与天穹钻机同纪律——只有「已建成且手动启动」才占流；否则面板会谎报它在吃能。 */
         geekOwned = !!(SB.wonder && SB.wonder.owned(s).wonder_geek),
@@ -2281,7 +2324,17 @@
       var dCost = SB.CFG.SKYDRILL_DRILL * _skyMul * dt;
       if ((s.res.resonantDrill || 0) >= dCost) {
         skyNeed = hCost;
-        if (left >= hCost) skyDraw = hCost; else skyStopWhy = 'hydro';
+        /* ⚠️⚠️ 2026-12-07 修（玩家报「12 汽轮机供给 28/秒、8 工坊吃 8/秒，余流明明 20/秒，
+         *   钻机却一直停摆」）：本行原写裸 `left >= hCost`，是**唯一一处整额取流门没走
+         *   enough()** 的落点 —— 发射场 / G.E.E.K / 星环暗物质档三处都写了 `- 1e-9`。
+         *   在线主循环恒用 STEP=0.1（game.js 1788-1810，1×–9× 都是逐个 0.1 秒），此时
+         *   supply = 12×1×1.5×0.1 + 10×0.1 = 2.8000000000000003、工坊吃 0.8 ⇒
+         *   left = **1.9999999999999998 < 2** ⇒ 每一 tick 都判缺能 ⇒ 钻机永远不凿、
+         *   `shell.js:220` 的 hydroOK 恒 false、面板永远报「缺热液能」。
+         *   同配置 dt 扫描：0.1/0.2/0.3/0.4/0.6/0.8/1.2/1.6/1.7 全失败，0.5/1/2 正常
+         *   ⇒ 在线必停、挂机（OFFLINE_STEP=2）反而推进，正是玩家看到的现象。
+         *   容差只抹浮点尾数、不送流：1e-9 相对 20/秒 完全可忽略（见 `enough()` 的注释）。 */
+        if (enough(left, hCost)) skyDraw = hCost; else skyStopWhy = 'hydro';
       } else skyStopWhy = 'bit';
     }
     /* ERA6→太空时代（2026-10-13）：星空探索改为「破壳后被动累积」终局资源，
@@ -2856,23 +2909,36 @@
    *    rates 传 steelRate(s) 的 hydroAlloc（dt=1 只读）——绝不在这里自己读 s._hydroFlow，
    *    否则 rates 被独立调用（AI/面板刷新在 tick 之外）时会拿到旧快照，面板撒谎。 */
   function solarRingDarkActive(s) {
-    return !!(s && s.upgrades && s.upgrades.upg_stellar_forge && s.solarRingOn && (s.lvl && s.lvl.solar_ring || 0) > 0);
+    if (!(s && s.upgrades && s.upgrades.upg_stellar_forge && s.solarRingOn && (s.lvl && s.lvl.solar_ring || 0) > 0)) return false;
+    /* 暗物质饥荒：星环暗物质档停用，θ 照常产。⛔ 不能只改 tick 或只改面板 ——
+     * Active 同时喂给 θ 需量、tick 2f2、rates 与开关渲染，堵在源头四处一起生效。 */
+    if (SB.challenges && SB.challenges.active) {
+      var _a = SB.challenges.active(s);
+      if (_a && _a.id === 'dark_famine') return false;
+    }
+    return true;
   }
   function solarRingDarkThetaNeed(s) {
     return solarRingDarkActive(s) ? (SB.CFG.RING_THETA || 200) : 0;
   }
-  /* 「暗物质档真正在烧」= Active + 热液整额满供 + θ 库存够。停 θ 与产暗物质共用这一个判据，
-   * 保证同一 tick 里不会出现「θ 停了但暗物质没产出」的中间态。 */
+  /* 「暗物质档真正在烧」= Active + 热液整额满供 + θ 有余。停 θ 与产暗物质共用这一个判据，
+   * 保证同一 tick 里不会出现「θ 停了但暗物质没产出」的中间态。
+   * ⚠️ 2026-12-04 改：θ 门从「库存 ≥ 一整秒的 200」降到「> 0」。
+   *   旧门是整拍判定 ⇒ θ 只要不足 200 就整拍不产，而扣料却按 dt 走 ⇒ **产量由拍长决定**
+   *   （同样 600 游戏秒、θ=300：dt=1 产 0.07、dt=60 产 3.00，差 43 倍；离线补算 dt=8 白送）。
+   *   现在「够烧多久」由 2f2 的 _on = min(dt, θ/need) 负责，判据只回答「还有没有料可烧」。 */
   function solarRingDarkFlowing(s, HF) {
     if (!solarRingDarkActive(s)) return false;
     var need = SB.CFG.RING_HYDRO || 100;
     if (!HF || (HF.ringRate || 0) < need - 1e-6) return false;   // 热液能满供才转
-    if ((s.res && s.res.thetaMetal || 0) < (solarRingDarkThetaNeed(s) || 0)) return false; // θ 库存够才转
+    if ((s.res && s.res.thetaMetal || 0) <= 0) return false;      // θ 还有余才转（不足一秒的部分见 2f2）
     return true;
   }
   function solarRingDarkRate(s, HF) {
     if (!solarRingDarkFlowing(s, HF)) return 0;
-    return (SB.CFG.RING_DARK || 0.01) * darkmatterOutMul(s);
+    /* 2026-12-04 用户拍板「要跟等级走」：原式不含 lvl.solar_ring ⇒ 1 级和 40 级速率一模一样，
+     * 玩家升级后完全看不出效果（这正是「暗物质生产不生效」的直接体感来源）。 */
+    return (SB.CFG.RING_DARK || 0.001) * (s.lvl.solar_ring || 0) * darkmatterOutMul(s);
   }
   function solarRingOut(s, HF) {
     /* 只有暗物质档「真正在产」时才停原 θ；开关亮着但缺料时退回原 θ 产出。 */
@@ -3177,6 +3243,17 @@
   function resUnlocked(s, k) {
     if (!s) return true;
     var def = (SB.RESS && SB.RESS[k]) || {};
+    /* 2026-12-04：旁路「任一科技满足即可见」（unlockAny）。
+     * 病根：暗物质原只挂 `unlock:{tech:'deep_space'}`，而恒星锻炉造价含 30 暗物质，
+     * 暗物质又只有两条源（深空探针，需 deep_space；星环暗物质档，需锻炉）⇒
+     * 先点《恒星冶炼》、没点《深空探索》的玩家：界面上看不到暗物质（连「差什么」都没有）、
+     * 也买不起锻炉 —— 死锁。让《恒星冶炼》也算「可见」只是把门槛摊到明面上，
+     * 不改变任何产出路径（真正能产还是得靠探针或锻炉）。 */
+    if (def.unlockAny && def.unlockAny.length) {
+      for (var ai = 0; ai < def.unlockAny.length; ai++) {
+        if (s.techs && s.techs[def.unlockAny[ai]]) return true;
+      }
+    }
     var u = def.unlock;
     if (!u) return true;                       // 未声明 = 开局显示
     if (u.tech)  return !!(s.techs && s.techs[u.tech]);
@@ -3253,6 +3330,11 @@
     /* 水体污染通关奖励乘区（商人奢侈品 +50%）—— 面板/实账/速率三处同源的唯一入口。 */
     luxuryOutMul: luxuryOutMul,
     thetaFlow: thetaFlow, thetaRate: thetaRate, thetaRateParts: thetaRateParts, thetaInputRates: thetaInputRates,
+    /* 2026-12-04：星环暗物质档的判据三件套也挂到本体 —— 巢穴卡片的运行态文案
+     * （在产多少 / 缺热液能 / 缺θ金属）必须与 tick 2f2、rates 的 θ 行同源，
+     * 不许 UI 自己再写一份「够不够烧」的算式（面板撒谎家族的入口）。 */
+    solarRingDarkActive: solarRingDarkActive, solarRingDarkFlowing: solarRingDarkFlowing,
+    solarRingDarkRate: solarRingDarkRate, solarRingDarkThetaNeed: solarRingDarkThetaNeed,
     /* 2026-11-06：UI 的「本季冰封」提示要显示全局产出倍率（含 coldPenalty 加成），
      * 必须与 tick / rates 同源。此前它只挂在 economyInternals ⇒ 冰封季 renderShell
      * 调 SB.economy.coldSeasonMul 抛 TypeError，renderAll 中断并连带打断启动流程。 */

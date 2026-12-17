@@ -325,18 +325,17 @@
     try { if (SB.store && SB.store.diagText) parts.push(SB.store.diagText()); } catch (e) {}
     try {
       var st = SB.state.saveStatus();
-      var english = !!(SB.i18n && SB.i18n.getLocale && SB.i18n.getLocale() === 'en-US');
       parts.push(tr('save.diag.panel.health', {
         elapsed: agoText(st.lastOkAt), rejectedCount: st.skipCount || 0,
         failedCount: st.failCount || 0, patchedCount: st.patchCount || 0,
         rejectedStreak: st.skipAfterOk || 0, failedStreak: st.failAfterOk || 0,
-        lastBadField: st.lastSkipKey ? (english ? ' · bad field=' : ' · 坏键=') + st.lastSkipKey : '',
-        lastError: st.lastError ? (english ? ' · error=' : ' · 错误=') + st.lastError : ''
+        lastBadField: st.lastSkipKey ? tr('save.diag.last_bad_field', null, ' · 有字段被拒写') : '',
+        lastError: st.lastError ? tr('save.diag.last_error_present', null, ' · 存档错误') : ''
       }, '面板 上次保存=' + agoText(st.lastOkAt) + '　拒写=' + (st.skipCount || 0)
         + ' 失败=' + (st.failCount || 0) + ' 补位=' + (st.patchCount || 0)
         + '　连续坏=' + (st.skipAfterOk || 0) + '/' + (st.failAfterOk || 0)
-        + (st.lastSkipKey ? '　坏键=' + st.lastSkipKey : '')
-        + (st.lastError ? '　错误=' + st.lastError : '')));
+        + (st.lastSkipKey ? tr('save.diag.last_bad_field', null, ' · 有字段被拒写') : '')
+        + (st.lastError ? tr('save.diag.last_error_present', null, ' · 存档错误') : '')));
     } catch (e) {}
     try {
       var objects = null;

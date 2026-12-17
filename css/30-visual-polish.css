@@ -194,6 +194,11 @@ h1 small{font-size:11px;color:var(--dim);letter-spacing:0;font-weight:500}
 #pane-village .bzone .row .bld-ops>.btn.tog{width:104px;min-width:104px;margin:0;padding-left:6px;padding-right:6px;text-align:center;white-space:nowrap}
 #pane-village .bzone .row .bld-ops .furnctl{width:232px;min-width:0;max-width:232px;flex:0 1 232px;box-sizing:border-box;flex-wrap:wrap;margin-left:0}
 #pane-village .bzone .row .bld-ops .fdraw{flex:1 0 100%;margin-left:0;white-space:normal;line-height:1.35}
+/* 星环暗物质档的运行态（2026-12-04）：按钮只表示「手动开关」，缺热液/θ 烧空时开关照样亮着
+ * 却一点不产（玩家报「暗物质生产不生效」）。所以钮旁补一句话给结论：在产多少 / 缺什么。 */
+#pane-village .bzone .row .bld-ops .ring-state{font-weight:700;font-variant-numeric:tabular-nums}
+#pane-village .bzone .row .bld-ops .ring-state.is-run{color:var(--cyan)}
+#pane-village .bzone .row .bld-ops .ring-state.is-lack{color:#ffcdb9}
 #star-map-buildings .row{display:grid;grid-template-columns:minmax(0,1fr) 176px;align-items:center;gap:8px 10px}
 #star-map-buildings .row>div:first-child{min-width:0}
 #star-map-buildings .row>div:first-child{width:100%}
@@ -322,8 +327,12 @@ html[data-ui-theme="day"] #pane-village .bzone .row .buy-actions>.auto-upgrade-t
 }
 @media (prefers-reduced-motion:reduce){body::before,body::after{animation:none}.res,.btn,.happy-marker{transition:none}}
 
-/* 发射场共用进度：只显示一条，避免三座发射场重复展示同一全局累积值。 */
-#pane-village .launch-progress{display:grid;grid-template-columns:auto minmax(40px,.4fr) 30px minmax(40px,.6fr);align-items:center;gap:5px;min-width:0;margin:0;color:var(--dim);font-size:9px;line-height:1.1;font-variant-numeric:tabular-nums}
+/* 发射场共用进度：只显示一条，避免三座发射场重复展示同一全局累积值。
+   ⚠️ 2026-12-04：第三列 30→34px —— 探针档显示 mm:ss（"09:59" 在 9px tabular-nums 下约 27px），
+   30px 会把末位挤掉；帆/节点档的 "3.4s" 同样要这一格。 */
+#pane-village .launch-progress{display:grid;grid-template-columns:auto minmax(40px,.4fr) 38px minmax(40px,.6fr);align-items:center;gap:5px;min-width:0;margin:0;color:var(--dim);font-size:9px;line-height:1.1;font-variant-numeric:tabular-nums}
+/* 左列现在是「目标名 + 累计数」（原先是恒定的“发射”两字）。窄屏下允许省略，不撑破栅格。 */
+#pane-village .launch-progress-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* 有运行座数和资源消耗的建筑：缩小座数按钮；消耗文字完整换行，并统一预留两行高度。 */
 #pane-village .bzone .row .bld-ops:has(.fdraw) .furnctl{width:min(100%,620px);max-width:100%;flex:0 1 620px;flex-wrap:wrap;gap:4px 6px;margin:0}
@@ -342,11 +351,11 @@ html[data-ui-theme="day"] #pane-village .bzone .row .buy-actions>.auto-upgrade-t
 #pane-village .bzone .row .launch-mode-anchor .launch-mode-toggle{display:inline-flex;align-items:center;justify-content:center;gap:3px;flex:0 0 auto;width:auto;min-width:0;height:20px;padding:0 6px;white-space:nowrap;font-size:9px;font-weight:700;line-height:1}
 #pane-village .bzone .row .launch-mode-anchor .launch-mode-swap{color:var(--cyan);font-size:12px;line-height:1}
 #pane-village .bzone .row .bld-ops .furnctl.launch-count{position:static}
-#pane-village .bzone .row .bld-ops .launch-progress{position:static;flex:1 1 100%;width:100%;box-sizing:border-box;grid-template-columns:auto minmax(40px,.35fr) 30px minmax(0,.65fr)}
+#pane-village .bzone .row .bld-ops .launch-progress{position:static;flex:1 1 100%;width:100%;box-sizing:border-box;grid-template-columns:auto minmax(40px,.35fr) 38px minmax(0,.65fr)}
 #pane-village .bzone .row .launch-consumption{display:block;min-width:0;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
 #pane-village .launch-progress-track{height:6px;overflow:hidden;border-radius:999px;background:rgba(111,136,168,.2)}
 #pane-village .launch-progress-track i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .12s linear}
-#pane-village .launch-progress-value{text-align:right;color:var(--cyan)}
+#pane-village .launch-progress-value{text-align:right;color:var(--cyan);white-space:nowrap}
 #pane-village .launch-consumption{min-width:0;color:var(--dim);font-size:9px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
 html[data-ui-theme="day"] #pane-village .launch-progress{color:#607777}
 html[data-ui-theme="day"] #pane-village .launch-progress-track{background:rgba(58,91,96,.18)}

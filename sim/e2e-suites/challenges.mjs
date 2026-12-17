@@ -28,7 +28,9 @@ export function run({ SB, check, noop }) {
      *   的 pass1-3 日志实测「挑战数=23」），属于断言滞后而非功能问题。 */
     /* 2026-11-27：Ver1.4.2 第二批四项飞升挑战（veil_temporal_pincer / veil_eternity_moment /
      *   veil_one_way / land_gold）⇒ 23 → 27。同批把 17/16 一起校准到实测值。 */
-    check('二十七类挑战已注册；全部通关后仍可开（重打），但「新档」入口关闭', api.list().length === 27 &&
+    /* 2026-12-06：暗物质饥荒（ERA11，飞升组）⇒ 27 → 28；入口数不变（默认停在轮回组，
+     * 飞升挑战要 meta.veil.count ≥ 1 才露出）。 */
+    check('三十类挑战已注册；全部通关后仍可开（重打），但「新档」入口关闭', api.list().length === 30 &&
       api.canStartFresh('science', s, meta) && api.canStart('science', s, meta) &&
       !api.canStartFresh('science', s, { challenges: { completed: { science: 3 } } }) &&
       api.canStart('science', s, { challenges: { completed: { science: 3 } } }),

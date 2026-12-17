@@ -122,6 +122,7 @@
     { id: 'cultureCostCut2', name: '文教节流 II', subtree: 'politics', layer: 2, cost: 6, apply: { cultureCostCut: 0.10 }, nest: 'cultureCostCut1', desc: '传播文化消耗的市政点再 −10%（累计 −20%）' },
     { id: 'cultureCostCut3', name: '文教节流 III', subtree: 'politics', layer: 3, cost: 9, apply: { cultureCostCut: 0.10 }, nest: 'cultureCostCut2', desc: '传播文化消耗的市政点再 −10%（累计 −30%）' },
     /* ── 远见之人 ── */
+    { id: 'autoTreeTide', name: '轮回自转', subtree: 'vision', layer: 1, cost: 100, apply: { autoTreeTide: 1 }, desc: '解锁轮回树自动升级（开关在轮回商店树总览区，默认关闭）' },
     { id: 'scholarPact1', name: '学契 I', subtree: 'vision', layer: 1, cost: 3, apply: { scholarPact: 1 }, desc: '学者系产出 +10%' },
     { id: 'shellSurvey1', name: '钻机测绘 I', subtree: 'vision', layer: 1, cost: 6, apply: { shellSurvey: 4 }, desc: '天穹钻机效率 +20%' },
     /* 万众热忱（2026-11-05 用户拍板）：基础自动削壳的独立乘区，与钻机测绘并排成第三条根链。
@@ -300,6 +301,7 @@
     { id: 'starCloneOffensive4', name: '克隆人的进攻 IV', desc: '每名族民额外产出再 +3（累计 +7.5 军力/秒）', kind: 'military', layer: 4, nest: 'starCloneOffensive3', n: 1, cost: 80, apply: { cloneMilitaryPowerPerPopulation: 3 } },
 
     /* 先行建造按八个分区独立解锁；星海区保留在商店。 */
+    { id: 'starAutoTree', name: '星屑自转', desc: '解锁星屑树自动升级（开关在星屑商店树总览区，默认关闭）', kind: 'automation', layer: 1, n: 1, cost: 100, apply: { starAutoTree: 1 } },
     { id: 'earlyAutoBuildCore', name: '礁栖核心·先行建造', desc: '提前开放礁栖核心的自动建造开关（默认关闭）', kind: 'automation', layer: 1, n: 1, cost: 4, apply: { earlyAutoBuildCore: 1 } },
     { id: 'earlyAutoBuildFood', name: '生息区·先行建造', desc: '提前开放生息区的自动建造开关（默认关闭）', kind: 'automation', layer: 2, nest: 'earlyAutoBuildCore', n: 1, cost: 4, apply: { earlyAutoBuildFood: 1 } },
     { id: 'earlyAutoBuildWorkshop', name: '工坊区·先行建造', desc: '提前开放工坊区的自动建造开关（默认关闭）', kind: 'automation', layer: 2, nest: 'earlyAutoBuildCore', n: 1, cost: 4, apply: { earlyAutoBuildWorkshop: 1 } },

@@ -279,8 +279,12 @@
   /* 虚境升华 · 五神领域赐福。等级和煌皇奇观都属于本次飞升的 meta 账本，
    * 不写入当局状态，普通轮回后仍有效；读不到账本时回到恒等效果。 */
   var VOID_DOMAIN_IDS = ['wither', 'warlord', 'pleasure', 'lore', 'emperor'];
-  /* 虚境内容当前只在帷幕面板中提供只读预览；正式开放时再切换此开关。 */
-  var VOID_PLAYABLE = false;
+  /* 虚境内容此前只在帷幕面板中提供只读预览（2026-11-18 起）。
+   * 2026-12-10 用户拍板「把第三个飞升路径打开」⇒ 本开关切 true，五领域赐福、领域等级、
+   * 煌皇三奇观与四张虚境信条**同时**进入生产结算。三条读点为同一常量：
+   *   domainLv / wonderOwned / recordWonderBuild —— 只要一处漏判就会「面板可选、收益为 0」，
+   *   所以全部集中在这一个开关上，不做分路径的灰度。 */
+  var VOID_PLAYABLE = true;
   var VOID_WONDER_IDS = [
     'wonder_void_stamp_fortress', 'wonder_void_candle_hall', 'wonder_void_mars_foundry'
   ];

@@ -23,31 +23,95 @@
     });
   }
 
-  function launchProgressPct(s, buildingId) {
-    if (!s || !SB.economy || !SB.economy.launchCycleOf) return 0;
+  /* ── 发射进度 / 倒计时 / 累计：三模式共用的唯一读数出口 ─────────────────────
+   * 【2026-12-04 玩家反馈「探针没有倒计时，生成慢，不知道有没有在生产」】
+   *   两个错叠在一起：
+   *   ① **读错槽位（真 bug）**：原式用 `launchNodeMode(s)`（布尔）当第三参传给
+   *      launchProcOf ⇒ probe 模式恒 false ⇒ 读的是 `sail` 槽。而 tick 2f 把探针余数
+   *      写进 `probe` 槽（economy.js procKey）⇒ 探针 600 秒周期里进度条**恒 0%**；
+   *      若切档前跑过几秒帆，还会冻结在那个假值（实测 1% 纹丝不动十分钟）。
+   *   ② **只有整数百分比**：帆 10s 节律下每 0.1s 跳 1%，看着会动；探针 600s 下
+   *      每 6 秒才跳 1%，就算槽位修对也像死机。
+   * ⇒ 模式一律走 `launchModeOf`（'sail'|'node'|'probe'，与 tick/rates 同源），
+   *   并同时给出「距下一发」的秒数（探针转 mm:ss）与本模式累计数。
+   * ⚠️ 别在这里自己写 `dysonFull && !probeMode` 的停机判据：launchInfo 已按同源函数算好，
+   *   UI 只负责翻文案（JUDGMENTS「五处同源」）。 */
+  function launchInfo(s, buildingId) {
+    var info = { mode: 'sail', cycle: 0, pct: 0, remain: 0, count: 0, stopped: false };
+    if (!s || !SB.economy || !SB.economy.launchCycleOf) return info;
+    info.mode = SB.economy.launchModeOf ? SB.economy.launchModeOf(s) : 'sail';
     var cycle = SB.economy.launchCycleOf(s);
-    if (!(cycle > 0)) return 0;
-    var nodeMode = SB.economy.launchNodeMode ? SB.economy.launchNodeMode(s) : false;
-    var proc = Number(SB.economy.launchProcOf ? SB.economy.launchProcOf(s, buildingId, nodeMode) : 0);
+    if (!(cycle > 0)) return info;
+    info.cycle = cycle;
+    var proc = Number(SB.economy.launchProcOf ? SB.economy.launchProcOf(s, buildingId, info.mode) : 0);
     if (!isFinite(proc) || proc < 0) proc = 0;
-    return Math.max(0, Math.min(100, Math.floor(((proc % cycle) / cycle) * 100)));
+    var mod = proc % cycle;
+    info.pct = Math.max(0, Math.min(100, Math.floor((mod / cycle) * 100)));
+    info.remain = Math.max(0, cycle - mod);
+    info.count = info.mode === 'probe' ? (s.probes || 0)
+      : info.mode === 'node' ? (s.dysonNodes || 0) : (s.sunSails || 0);
+    /* 竣工自动停机（2026-11-21）：帆/节点停、探针不停（2026-12-04 玩家拍板）。
+     * 停机时如果还挂着「距下一张 3.4s」会永远不动 —— 那比「已停机」更误导，所以单独标出，
+     * 并把进度条清零（余数在切回探针模式时仍在原槽，不会被这里改坏）。 */
+    info.stopped = !!(SB.economy.dysonFull && SB.economy.dysonFull(s))
+      && !(SB.economy.launchProbeMode && SB.economy.launchProbeMode(s));
+    if (info.stopped) info.pct = 0;
+    return info;
+  }
+  function launchProgressPct(s, buildingId) { return launchInfo(s, buildingId).pct; }
+
+  /* 倒计时文本：探针 600s 用 mm:ss（"599s" 塞不进 9px 的窄格），帆/节点 10s 级用一位小数
+   * （`3.4s` —— 一位小数才看得出「真的在走」；整数秒 3→2 之间要等整整一秒）。 */
+  function launchEtaText(info) {
+    if (info.stopped) return tr('village.launch.progress.stopped', null, '已停机');
+    if (!(info.cycle > 0)) return '';
+    if (info.mode === 'probe') {
+      var total = Math.ceil(info.remain - 1e-9);
+      if (!(total > 0)) total = 0;
+      var mm = Math.floor(total / 60), ss = total % 60;
+      return (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss;
+    }
+    var sec = info.remain.toFixed(1);
+    return tr('village.launch.progress.eta_seconds', { seconds: sec }, sec + 's');
   }
 
-  /* renderTick 每帧调用；每条只读本发射场计数器，并在整数百分比变化时改两处 DOM，
+  /* 左列：本模式目标名 + 累计数（存量是**全局**的，不是单场 —— 三座场共用一个戴森球，
+   * 所以文案不能写「本场」）。原先这里恒为「发射」两字，白白占着一格却不给信息。
+   * ⚠️ 用**短名**（帆/节点/探针）而不是全名：9px 下「戴森球节点 1000」要 66.9px，
+   *   会把进度条和耗料列一起挤扁（实测见 2026-12-04 的宽度量测）；全名仍在
+   *   aria-label（launch.progress.aria_label）与模式按钮上，不缺信息。 */
+  function launchSummaryText(info) {
+    var nameKey = info.mode === 'probe' ? 'village.launch.target.probes.short'
+      : info.mode === 'node' ? 'village.launch.target.dyson_nodes.short'
+        : 'village.launch.target.solar_sails.short';
+    var fallback = info.mode === 'probe' ? '探针' : info.mode === 'node' ? '节点' : '帆';
+    var name = tr(nameKey, null, fallback);
+    return tr('village.launch.progress.summary', { launchTarget: name, count: info.count },
+      name + ' ' + info.count);
+  }
+
+  /* renderTick 调用；每条只读本发射场计数器，只在**文本真的变了**时改三处 DOM
+   * （0.1s 一档，帆模式每 0.1s 跳一次；探针模式每秒跳一次 mm:ss），
    * 不重画建筑列表，也不另开定时器。满发后的计时余数由结算逻辑清零/保留。 */
   function refreshLaunchProgress(s) {
     if (typeof document === 'undefined' || !document.querySelectorAll) return;
     var bars = document.querySelectorAll('[data-launch-progress]');
     for (var i = 0; i < bars.length; i++) {
       var bar = bars[i], id = bar.getAttribute('data-launch-progress');
-      var pct = launchProgressPct(s, id), stamp = String(pct);
+      var info = launchInfo(s, id);
+      /* 指纹含 remain 的 0.1 秒档；停机时用固定串（否则 remain 冻结的同一个值会一直重复算文案）。 */
+      var stamp = info.mode + '|' + info.pct + '|' + (info.stopped ? 'stop' : Math.round(info.remain * 10));
       if (bar.getAttribute('data-pct') === stamp) continue;
       bar.setAttribute('data-pct', stamp);
-      bar.setAttribute('aria-valuenow', stamp);
+      bar.setAttribute('aria-valuenow', String(info.pct));
       var fill = bar.querySelector('.launch-progress-track i');
-      if (fill) fill.style.width = stamp + '%';
+      if (fill) fill.style.width = info.pct + '%';
       var value = bar.querySelector('.launch-progress-value');
-      if (value && value.textContent !== stamp + '%') value.textContent = stamp + '%';
+      var eta = launchEtaText(info);
+      if (value && value.textContent !== eta) value.textContent = eta;
+      var label = bar.querySelector('.launch-progress-label');
+      var sum = launchSummaryText(info);
+      if (label && label.textContent !== sum) label.textContent = sum;
     }
   }
 
@@ -208,13 +272,24 @@
          * 前置没满足时只说「需 XX」——那时按钮点不动，成本不是当下该看的信息。 */
         var neededBuilding = b.need ? SB.habitat.buildingById(b.need) : null;
         var neededName = neededBuilding ? buildingName(neededBuilding.id, neededBuilding.name) : '';
+        /* ⚠️ 2026-12-04（玩家报「升级和没升级的时候按钮不一样大，抖来抖去」）：
+         * 动作词（升级/建造）与成本串**必须分属两个块**，不能拼成一条连续文本流。
+         * 病根：按钮内容宽恒 158px，而「升级 」+ 第一项成本恰好卡在临界 —— 实测
+         * 「Ø生物金属 14.3k/107.5k」=130.7px + 28px = 158.7 > 158 会折行，
+         * 「1.4k/107.5k」=124.1px 就不折 ⇒ 库存每 tick 变长/变短，第一项在「同一行 /
+         * 下一行」之间来回跳，按钮 2 行↔3 行、行高 193↔204px 反复抖 11px。
+         * 修法：成本项在 CSS 里各自成块（block + nowrap）⇒ 行数 = 1 + 成本项数，
+         * 与数字位数无关。labelCost 单独存，是因为 canalCap / maxReached 会把文案
+         * 换成整句说明，那时必须一并清掉成本串（否则按钮上留着不该出现的价格）。 */
+        var labelCost = '';
         var label = chronoBuildLocked
           ? tr('village.chrono.activation.build_locked', null, '请先激活失能逆时屋，之后才能建造新逆时屋。')
           : chronoTechLocked
           ? tr('village.chrono.activation.tech_locked', null, '需先研究逆时技术，才能激活失能逆时屋或建造新逆时屋。')
           : blocked
           ? tr('village.building.requirement.needs', { requiredBuilding: neededName }, '需 ' + neededName)
-          : tr(lv > 0 ? 'village.building.action.upgrade' : 'village.building.action.build', null, lv > 0 ? '升级' : '建造') + ' ' + SB.economy.buildCostTxt(s, b.id, c, true);
+          : tr(lv > 0 ? 'village.building.action.upgrade' : 'village.building.action.build', null, lv > 0 ? '升级' : '建造');
+        if (!chronoBuildLocked && !chronoTechLocked && !blocked) labelCost = SB.economy.buildCostTxt(s, b.id, c, true);
         /* ⚠️ buildCostTxt 第 4 参 = true（2026-11-16）：成本串里的「已有」逐 tick 在变，
          * 不标记的话整个巢穴页每 2 秒整块重建（玩家报的「卡 / 点不动」主源之一）。
          * 标记只是包 span，DOM 结构不变；回填见 renderCommon.paintLiveCost。 */
@@ -224,12 +299,16 @@
         /* 王国潮道的跨建筑钳制与 build()/lockReason() 同一条判定——不判它按钮会
          * 「亮着但点了没反应」（build 内部静默 return false）。 */
         var canalCap = b.id === 'canal' && (s.lvl.canal || 0) >= (s.lvl.lighthouse || 0);
-        if (canalCap) label = tr('village.building.lighthouse_level_required', { lighthouseLevel: s.lvl.lighthouse || 0 }, '需先升灯塔（现 ' + (s.lvl.lighthouse || 0) + ' 级）');
+        if (canalCap) { label = tr('village.building.lighthouse_level_required', { lighthouseLevel: s.lvl.lighthouse || 0 }, '需先升灯塔（现 ' + (s.lvl.lighthouse || 0) + ' 级）'); labelCost = ''; }
         /* ERA10 市政（2026-10-20 · 虚境祭坛 `maxLvl:3`）：等级上限与 habitat.build **同判据**
          * （都读建筑条目的 maxLvl，不烤死数字）。跑到上限时按钮灰掉且文案直说，
          * 绝不能留一个「亮着但点了静默 return false」的按钮（与 canalCap 同一纪律）。 */
         var maxReached = !!(b.maxLvl && lv >= b.maxLvl);
-        if (maxReached) label = tr('village.building.level_cap', { maxLevel: b.maxLvl }, '已达上限 ' + b.maxLvl + ' 级');
+        if (maxReached) { label = tr('village.building.level_cap', { maxLevel: b.maxLvl }, '已达上限 ' + b.maxLvl + ' 级'); labelCost = ''; }
+        /* ⚠️ 2026-12-06：成本项用 CSS Grid 固定「动作词 26px + 成本列」，行数 = 成本项数，
+         * 与库存数字位数脱钩；但「免费 / 需先升灯塔 / 已达上限」是整句文案、没有 cost-live
+         * 子项，套进网格会被 26px 首列挤成竖排。只有真有成本项时才挂 has-cost 开网格。 */
+        var labelCostClass = labelCost.indexOf('class="cost-live"') >= 0 ? ' has-cost' : '';
         /* 建造追踪（2026-10-29 · 玩家提议，用户拍板）：只在**这一级买不起**时出现。
          * 买得起就消失——那时该做的是直接点建造，多一个钮只是噪声。
          * 按钮是纯视图入口（只写 s.track），结算/成本一律不经过它。
@@ -360,16 +439,52 @@
         /* ERA11 恒星锻炉（2026-11-24 用户拍板）：太阳星环「暗物质档」开关。
          * 门控与 economy.solarRingDarkActive 三件套同源（升级 + 有等级）——装了恒星锻炉且有星环才出钮；
          * 复用现成 .btn.tog（与暖石/天穹钻机/G.E.E.K 同一套 on 高亮 + 已停机/已启动文案），不造新控件。
-         * 按钮只反映手动开关态 s.solarRingOn；「是否真在烧」由 rates 面板的暗物质行体现，钮不再加侧标。 */
+         * 按钮只反映手动开关态 s.solarRingOn。
+         * ⚠️ 2026-12-04 起钮旁补一条**运行态**：光看按钮「已启动」玩家以为在产，
+         *   实际可能缺热液/θ 被烧空，而面板其余地方一个字都不提（玩家报「暗物质不生效」）。
+         *   判据一律走 economy.solarRingDarkFlowing / solarRingDarkRate（与 tick 2f2 同源），
+         *   这里**只做文案**，绝不自己比库存。 */
         var ringToggleBtn = '';
         if (b.id === 'solar_ring' && lv > 0 && s.upgrades && s.upgrades.upg_stellar_forge) {
           var _ringOn = !!s.solarRingOn;
+          var _ringNote = '';
+          if (_ringOn) {
+            var _ringHF = (SB.economy && SB.economy.hydroAlloc) ? SB.economy.hydroAlloc(s, 1) : null;
+            var _ringFlow = (SB.economy && SB.economy.solarRingDarkFlowing)
+              ? SB.economy.solarRingDarkFlowing(s, _ringHF) : false;
+            var _ringChal = (SB.challenges && SB.challenges.active) ? SB.challenges.active(s) : null;
+            if (_ringChal && _ringChal.id === 'dark_famine') {
+              /* 挑战里星环档被 economy.solarRingDarkActive 堵死 ⇒ Flowing 恒 false。
+               * 不说清楚就会走到下面的「缺热液 / θ烧空」分支，面板把规则限制报成缺料。 */
+              _ringNote = '<span class="fdraw ring-state is-lack">' + htmlText(tr('village.solar_ring.dark.state.challenge',
+                null, '暗物质饥荒 · 星环暗物质档停用')) + '</span>';
+            } else if (_ringFlow) {
+              var _ringRateV = (SB.economy && SB.economy.solarRingDarkRate)
+                ? SB.economy.solarRingDarkRate(s, _ringHF) : 0;
+              _ringNote = '<span class="fdraw ring-state is-run">' + htmlText(tr('village.solar_ring.dark.state.running',
+                { darkRate: String(Math.round((_ringRateV || 0) * 10000) / 10000) },
+                '运行中 · 暗物质 +' + (Math.round((_ringRateV || 0) * 10000) / 10000) + '/秒')) + '</span>';
+            } else {
+              var _ringHydroNeed = (SB.CFG && SB.CFG.RING_HYDRO) || 100;
+              /* ⚠️ 别报「现有多少」：HF.ringRate 是「分到的量」，分配是全有或全无
+               *   （`if (_ringLeft >= ringNeed) ringDraw = ringNeed`）⇒ 缺流时恒 0，
+               *   写出来像「一点热液都没有」，而玩家其实可能只是不够 100。只报需求。 */
+              if ((_ringHF ? (_ringHF.ringRate || 0) : 0) < _ringHydroNeed - 1e-6) {
+                _ringNote = '<span class="fdraw ring-state is-lack">' + htmlText(tr('village.solar_ring.dark.state.lack_hydro',
+                  { need: _ringHydroNeed },
+                  '缺热液能（需 ' + _ringHydroNeed + '/秒）· 未运行')) + '</span>';
+              } else {
+                _ringNote = '<span class="fdraw ring-state is-lack">' + htmlText(tr('village.solar_ring.dark.state.lack_theta',
+                  null, 'θ金属已烧空 · 未运行')) + '</span>';
+              }
+            }
+          }
           ringToggleBtn = '<button type="button" class="btn tog' + (_ringOn ? ' on' : '') +
             '" data-solar-ring="1" aria-pressed="' + (_ringOn ? 'true' : 'false') +
             '" title="' + htmlText(tr('village.solar_ring.dark.toggle.tooltip', null,
-              '点击切换暗物质档：启动后太阳星环改烧 100 热液能 + 200 θ金属/秒，产 0.01 暗物质/秒，原 θ 产出停止；缺料时自动退回原 θ 产出。')) + '">' +
+              '点击切换暗物质档：启动后太阳星环改烧 100 热液能 + 200 θ金属/秒，每级每秒产 0.001 暗物质，原 θ 产出停止；缺料时自动退回原 θ 产出。')) + '">' +
             htmlText(tr(_ringOn ? 'environment.machine.switch.enabled' : 'environment.machine.switch.disabled',
-              null, _ringOn ? '已启动' : '已停机')) + '</button>';
+              null, _ringOn ? '已启动' : '已停机')) + '</button>' + _ringNote;
         }
         /* 热液汽轮机「开几座」（2026-10-07，与热泉炉 furnaceStop 同口径）：建成（lv>0）后才出现。
          * 汽轮机每台恒烧暖石 5/s、产热液能流 1/s；玩家要省暖石（或没工坊/钻机吃流）时按下几座。
@@ -587,8 +702,11 @@
          * 声明在此处是因为它要拼进下面**名称行**的字符串里。 */
         var _lpLackHTML = '';
         if (b.launchpad && lv > 0) {
-          var _lpNodeMode = SB.economy && SB.economy.launchNodeMode ? SB.economy.launchNodeMode(s) : false;
-          var _lpPct = launchProgressPct(s, b.id);
+          /* 三模式统一读数（2026-12-04）：模式走 launchModeOf，进度/倒计时/累计同一份。 */
+          var _lpInfo = launchInfo(s, b.id);
+          var _lpPct = _lpInfo.pct;
+          var _lpEta = launchEtaText(_lpInfo);
+          var _lpSummary = launchSummaryText(_lpInfo);
           var _lpCosts = SB.economy && SB.economy.launchMaterialPer ? SB.economy.launchMaterialPer(s) : {};
           var _lpHydroPer = SB.economy && SB.economy.launchHydroPer ? SB.economy.launchHydroPer(s) : 4;
           var _lpNames = {
@@ -600,8 +718,12 @@
           };
           /* 2026-11-21 竣工自动停机（玩家反馈 A）：pct>=1 后三座发射场全停，
            * 面板不能再按「N 级 × 每秒单耗」摆耗料（那笔料已经不扣了）。
-           * 判据只读 economy.dysonFull —— 与 tick 2f / rates / hydroAlloc / launchStatus 同源。 */
+           * 2026-12-04（玩家反馈）：探针模式是唯一例外——竣工后仍按节律发射，
+           * 因此停机徽标与耗料清单也必须跟着模式走，否则玩家会看到
+           * 「已竣工 · 自动停机」却该有耗料（或反之）的二选一撒谎。
+           * 判据与 economy-tick 2f / rates / hydroAlloc 同源（launchProbeMode 已含科技门）。 */
           var _lpStopped = (SB.economy && SB.economy.dysonFull) ? SB.economy.dysonFull(s) : false;
+          if (_lpStopped && SB.economy.launchProbeMode && SB.economy.launchProbeMode(s)) _lpStopped = false;
           var _lpCostRows = [
             { key: 'uranium', name: _lpNames.uranium, per: _lpCosts.uranium || 0 },
             { key: 'strongProp', name: _lpNames.strongProp, per: _lpCosts.strongProp || 0 },
@@ -661,11 +783,16 @@
           /* 停机时不再摆「N 级 × 每秒单耗」：那笔料确实不扣了，显示出来就是面板撒谎。 */
           var _lpCostHTML = _lpStopped ? ''
             : '<span class="launch-consumption" title="' + htmlText(_lpCostTitle) + '">' + htmlText(_lpCostShort.join(' · ')) + '</span>';
-          var _lpTargetName = tr(_lpNodeMode ? 'village.launch.target.dyson_nodes.name' : 'village.launch.target.solar_sails.name');
+          /* 目标名跟着模式走（原式只分 node/sail ⇒ 探针档的 aria-label 写着「太阳帆」，也是撒谎）。 */
+          var _lpTargetName = _lpInfo.mode === 'probe'
+            ? tr('village.launch.target.probes.name', null, '深空探针')
+            : _lpInfo.mode === 'node'
+              ? tr('village.launch.target.dyson_nodes.name', null, '戴森球节点')
+              : tr('village.launch.target.solar_sails.name', null, '太阳帆');
           launchProgressHTML = '<div class="launch-progress" id="launch-progress-' + b.id + '" data-launch-progress="' + b.id + '" title="' + htmlText(tr('village.launch.progress.tooltip', { resourceDemandTooltip: _lpCostTitle })) + '" role="progressbar" aria-label="' +
-            htmlText(tr('village.launch.progress.aria_label', { launchTarget: _lpTargetName })) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + _lpPct + '" data-pct="' + _lpPct + '">' +
-            '<span class="launch-progress-label">' + htmlText(tr('village.launch.progress.label')) + '</span><div class="launch-progress-track"><i style="width:' + _lpPct + '%"></i></div>' +
-            '<span class="launch-progress-value">' + _lpPct + '%</span>' + _lpCostHTML + '</div>';
+            htmlText(tr('village.launch.progress.aria_label', { launchTarget: _lpTargetName })) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + _lpPct + '" aria-valuetext="' + htmlText(_lpEta) + '" data-pct="">' +
+            '<span class="launch-progress-label">' + htmlText(_lpSummary) + '</span><div class="launch-progress-track"><i style="width:' + _lpPct + '%"></i></div>' +
+            '<span class="launch-progress-value">' + htmlText(_lpEta) + '</span>' + _lpCostHTML + '</div>';
         }
         /* 角标必须包一层 wrapper：.bld-label 是「minmax(0,1fr) 64px」两列 grid，
          * 直接塞第三个子元素会被 1fr 拉成整条横幅（本文件 :540-546 的既有病历）。 */
@@ -713,7 +840,7 @@
           '<div class="ds">' + dispDesc + (blocked ? htmlText(tr('village.building.prerequisite.note', { requiredBuilding: neededName }, '（需先建成' + neededName + '）')) : '') +
           '</div></div></div>' +
           '<div class="buy-actions' + (autoBtn ? ' has-auto-toggle' : '') + (trackBtn ? ' has-track' : '') + '">' + _shortfallHTML + autoBtn +
-          '<button class="btn buy" data-build="' + b.id + '" data-afford-buy="' + b.id + '"' + (ok && !blocked && !canalCap && !maxReached ? '' : ' disabled') + '><span class="bld-action-label">' + label + '</span></button>' +
+          '<button class="btn buy" data-build="' + b.id + '" data-afford-buy="' + b.id + '"' + (ok && !blocked && !canalCap && !maxReached ? '' : ' disabled') + '><span class="bld-action-label' + labelCostClass + '"><span class="bld-action-word">' + label + '</span>' + labelCost + '</span></button>' +
           trackBtn + '</div></div>';
         zShown++;
       }
@@ -735,4 +862,7 @@
 
   parts.paneVillage = paneVillage;
   parts.refreshLaunchProgress = refreshLaunchProgress;
+  /* 导出读数出口：e2e 要直接验「探针模式读到的是 probe 槽」——渲染层私有不方便测，
+   * 而它正是 2026-12-04 那个 bug 的现场（唯一一份进度/倒计时算法，不复制第二份到测试里）。 */
+  parts.launchInfo = launchInfo;
 })(typeof window !== 'undefined' ? window : globalThis);

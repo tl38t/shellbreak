@@ -26,6 +26,8 @@
   /* ERA11 探针 / 暗物质（2026-11-23 · spec §3.1/§4）：与 tick 2f/2f2 同源。 */
   var launchProbeMode = P.launchProbeMode, launchModeOf = P.launchModeOf, darkmatterOutMul = P.darkmatterOutMul;
   var solarRingDarkRate = P.solarRingDarkRate;
+  /* 2026-12-04：θ 行要报暗物质档扣掉的 200/s，判据必须与 tick 2f2 同源（P 里取，不读 SB.economy）。 */
+  var solarRingDarkFlowing = P.solarRingDarkFlowing;
   /* ERA2-7 扩卡（2026-10-22）：科技产出读数（启蒙沙龙卡把 15% 科技转市政点，与 tick 同源）。 */
   var sciOut = P.sciOut;
   /* 水体污染（2026-11-02）：三处乘区必须与 tick 同源 ——
@@ -438,11 +440,20 @@
       /* ERA8：θ生物金属产线（thetaRate 与 thetaFlow 同式不扣料，开工率按当前库存现算）。 */
       thetaMetal: (function () {
         /* 2026-11-24：传 _sr（steelRate 的 hydroAlloc 快照）——恒星锻炉暗物质档「缺料退回 θ」
-         * 面板读的 ring 行与 tick 的 thetaFlow 共用同一份满供判据，避免面板说停了实际在产。 */
+         * 面板读的 ring 行与 tick 的 thetaFlow 共用同一份满供判据，避免面板说停了实际在产。
+         * ⚠️ 2026-12-04 补漏（玩家报「暗物质生产不生效」的第二个成因）：暗物质档在烧时
+         *   原 θ 产出归零（ring 项变 0），扣掉的 200/s 却没人报 ⇒ 面板显示「θ 不增不减」，
+         *   玩家只看到 θ 无声消失。现在把这一笔作为独立分项扣上，与 2f2 同源判据。
+         * ⚠️ 尾秒：tick 侧是 `_on = min(dt, θ/need)`，所以「这一秒实际能扣多少」= min(200, θ)。
+         *   直接写 −200 会在 θ≈0 的稳态下撒谎（面板 −200、实际 −2）；这里按同一口径折算。 */
         var thetaParts = SB.economy.thetaRateParts(s, _sr);
+        var _forgeOn = solarRingDarkFlowing ? solarRingDarkFlowing(s, _sr) : false;
+        var _thetaHave = Math.max(0, (s.res && s.res.thetaMetal) || 0);
+        var _thetaNeedR = SB.CFG.RING_THETA || 200;
         return part('thetaMetal', '生物材料研究所', thetaParts.base,
                     [[SB.i18n && SB.i18n.t ? SB.i18n.t('ui.resource.detail.factor.metal_recipe') : '', thetaParts.craftMul]])
-          + part('thetaMetal', SB.i18n && SB.i18n.t ? SB.i18n.t('building.solar_ring.name') : '', thetaParts.ring);
+          + part('thetaMetal', SB.i18n && SB.i18n.t ? SB.i18n.t('building.solar_ring.name') : '', thetaParts.ring)
+          + (_forgeOn ? part('thetaMetal', '恒星锻炉·暗物质档', -Math.min(_thetaNeedR, _thetaHave)) : 0);
       }())
         + ((s.upgrades && s.upgrades.upg_crustmine)
           ? part('thetaMetal', '地壳钻井伴生', (j.miner || 0) * 0.005,
@@ -461,7 +472,12 @@
             [['船团与透孔仪', dmMul]]);
         }
         var _ring = solarRingDarkRate(s, _sr);
-        if (_ring > 0) total += part('darkmatter', '恒星锻炉·太阳星环', _ring);
+        if (_ring > 0) {
+          /* 与 tick 2f2 的 `_on = min(dt, θ/need)` 同口径：θ 只够烧半秒时，
+           * 面板这一秒就只该报半秒的量（否则又是「面板比实账高」）。 */
+          var _onFrac = Math.min(1, Math.max(0, (s.res && s.res.thetaMetal) || 0) / (SB.CFG.RING_THETA || 200));
+          total += part('darkmatter', '恒星锻炉·太阳星环', _ring * _onFrac);
+        }
         return total;
       }()),
       /* ERA6→ERA7：星空探索每秒产出。基础文明推力 + 星空观测站升级（upg_starscope）+ 太空建筑运行座数贡献，

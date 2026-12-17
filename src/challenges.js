@@ -64,7 +64,7 @@
         { label: '8 小时档', cap: 8 * 60 * 60 },
         { label: '4 小时档', cap: 4 * 60 * 60 }
       ] },
-    { id: 'drift_terra', achievementKey: 'driftTerra', name: '流浪泰拉', icon: '🪐', badge: 'assets/challenges/challenge-drift_terra-v3.png?v=2', kind: '单次挑战',
+    { id: 'drift_terra', achievementKey: 'driftTerra', name: '流浪泰拉', icon: '🪐', badge: 'assets/challenges/challenge-drift_terra-v3-badge.webp?v=2', kind: '单次挑战',
       summary: '泰拉脱离轨道流浪，严冬将至。',
       rule: '寒流季必定冰封且持续时间 ×2；太阳帆热液能产出 ×0.5。允许烧暖石；建成星核炉芯后解除冰封。',
       reward: '永久暖流季全产 +30% · 寒流季时长 ×0.5 · G.E.E.K 环境改造时间 ×0.5',
@@ -101,13 +101,13 @@
        * 「通关时海有多脏」，峰值会随经营风格抖动，不可比。 */
       rankKey: 'pollution', rankValue: function (s) { return Math.round(s.pollution || 0); },
       tiers: [{ label: '海渊澄明', cap: null }] },
-    { id: 'anarchy', achievementKey: 'challengeAnarchy', name: '安那其主义', icon: '⚑', badge: 'assets/challenges/challenge-anarchy.png', kind: '终局挑战',
+    { id: 'anarchy', achievementKey: 'challengeAnarchy', name: '安那其主义', icon: '⚑', badge: 'assets/challenges/challenge-anarchy-badge.webp', kind: '终局挑战',
       summary: '废除政策卡制度，只留下虚境信仰。',
       rule: '全程不得装备政策卡；「轮回之终末」是唯一例外。',
       reward: '永久星屑获取 +10% · 所有政体 +1 万能政策槽',
       goal: { t: 'dyson' }, goalText: '完成戴森球工程（达成虚境飞升亦算）',
       tiers: [{ label: '无政府纪元', cap: null }] },
-    { id: 'good_old_days', achievementKey: 'challengeGoodOldDays', name: '美好旧日', icon: '⌛', badge: 'assets/challenges/challenge-good-old-days.png', kind: '终局挑战',
+    { id: 'good_old_days', achievementKey: 'challengeGoodOldDays', name: '美好旧日', icon: '⌛', badge: 'assets/challenges/challenge-good-old-days-badge.webp', kind: '终局挑战',
       summary: '始终保持酋邦制，沿用最初的社会秩序。',
       rule: '全程保持酋邦制；本挑战豁免要求采用多槽或指定政体的科技、市政门槛。',
       reward: '永久星屑获取 +10% · 解锁已采用政体的被动卡',
@@ -117,13 +117,13 @@
           SB.civic.unlockAdoptedGovPassiveCards(meta, s.govAdopted);
       },
       tiers: [{ label: '旧制永存', cap: null }] },
-    { id: 'three_launch_sites', achievementKey: 'challengeThreeLaunchSites', name: '三地发射网', icon: '🚀', badge: 'assets/challenges/challenge-three-launch-sites.png', kind: '终局挑战',
+    { id: 'three_launch_sites', achievementKey: 'challengeThreeLaunchSites', name: '三地发射网', icon: '🚀', badge: 'assets/challenges/challenge-three-launch-sites-badge.webp', kind: '终局挑战',
       summary: '三座行星发射场都要扩建到十一级。',
       rule: '戴森球竣工时，欧罗巴、泰拉、恩克拉多斯发射场都必须达到 11 级。',
       reward: '永久星屑获取 +10% · 三座发射场热液能消耗 -10%',
       goal: { t: 'dysonLaunchSites' }, goalText: '戴森球竣工时三座轨道发射场都达到 11 级（虚境飞升亦算）',
       tiers: [{ label: '三地并举', cap: null }] },
-    { id: 'eternity_moment', achievementKey: 'challengeEternityMoment', name: '掌控永远与须臾程度的能力', icon: '☾', badge: 'assets/challenges/challenge-eternity-moment.png', kind: '三档终局挑战',
+    { id: 'eternity_moment', achievementKey: 'challengeEternityMoment', name: '掌控永远与须臾程度的能力', icon: '☾', badge: 'assets/challenges/challenge-eternity-moment-badge.webp', kind: '三档终局挑战',
       summary: '研究与终局工程目标依档位提高五、十或二十倍。',
       rule: '科技与市政研究点成本乘以本档倍率；冰壳厚度、星空探索、太阳帆和戴森节点目标也乘以本档倍率。尤里卡、前置条件与科技额外材料成本不变。',
       rewards: [
@@ -216,7 +216,7 @@
      *   六项都带 ascension:true，供 ascensionTierCount 计入「每档 +10% 飞升点」通用奖励
      *   （挂 prestige.veilPeriod().points，绝不碰轮回点的 challengePointMul）。
      *   平台榜单 / 成就 ID 均暂不建：不填 rankKey（不提交不存在的榜）；achievementKey 只记本地账本。 */
-    { id: 'veil_rush', achievementKey: 'challengeVeilRush', name: '飞升竞速', icon: '⏳', badge: 'assets/challenges/challenge-veil-sprint-illustrated.png', kind: '三档限时挑战',
+    { id: 'veil_rush', achievementKey: 'challengeVeilRush', name: '飞升竞速', icon: '⏳', badge: 'assets/challenges/challenge-veil-sprint-illustrated-badge.webp', kind: '三档限时挑战',
       timed: true, ascension: true,
       summary: '在计时归零前研成《掀起帘幕》；退出游戏后计时仍继续。',
       rule: '从开始挑战起按现实时间计时，离线时间也计入；超时后本档不能领取竞速奖励。',
@@ -227,7 +227,7 @@
         { label: '16 小时档', cap: 16 * 60 * 60 },
         { label: '8 小时档', cap: 8 * 60 * 60 }
       ] },
-    { id: 'veil_abyss', achievementKey: 'challengeVeilAbyss', name: '飞升苦旅', icon: '⛓', badge: 'assets/challenges/challenge-veil-abyss-illustrated.png', kind: '三档挑战',
+    { id: 'veil_abyss', achievementKey: 'challengeVeilAbyss', name: '飞升苦旅', icon: '⛓', badge: 'assets/challenges/challenge-veil-abyss-illustrated-badge.webp', kind: '三档挑战',
       ascension: true,
       summary: '全产出被压低，仍需一路研成《掀起帘幕》。',
       rule: '本轮全产出降低，直至研成《掀起帘幕》。',
@@ -238,7 +238,7 @@
         { label: '第二档', cap: 0.40 },
         { label: '第三档', cap: 0.60 }
       ] },
-    { id: 'veil_starve', achievementKey: 'challengeVeilStarve', name: '宇宙空洞', icon: '🕳', badge: 'assets/challenges/challenge-veil-starve-illustrated.png', kind: '三档挑战',
+    { id: 'veil_starve', achievementKey: 'challengeVeilStarve', name: '宇宙空洞', icon: '🕳', badge: 'assets/challenges/challenge-veil-starve-illustrated-badge.webp', kind: '三档挑战',
       ascension: true,
       summary: '星屑结算收益被压低，仍需一路研成《掀起帘幕》。',
       rule: '本轮破壳星屑结算收益降低，直至研成《掀起帘幕》。',
@@ -256,21 +256,21 @@
      * ⚠️ 档数：无神论 / 动荡年代为**单档固定**（tiers 一条 cap:null，各贡献飞升点 +0.1），
      *    繁盛市场为三档（cap 0.3/0.5/0.7，+0.3）——用户 17:44 拍「1和5哪来的三档」。
      * ⚠️ badge 暂用已存在的 veil 图标占位（用户将出图）：出图后按文档文件名替换三处 badge。 */
-    { id: 'veil_nofaith', achievementKey: 'challengeVeilNoFaith', name: '无神论', icon: '🚫', badge: 'assets/challenges/challenge-veil-nofaith-illustrated.png', kind: '终局挑战',
+    { id: 'veil_nofaith', achievementKey: 'challengeVeilNoFaith', name: '无神论', icon: '🚫', badge: 'assets/challenges/challenge-veil-nofaith-illustrated-badge.webp', kind: '终局挑战',
       ascension: true,
       summary: '弃绝一切信条与信仰之助，以无神之身抵达帘幕之后。',
       rule: '全程不得装备任何信条；信仰的两条全产加成（局内存量档 + 跨局旧日信仰档）均失效。',
       reward: '永久信仰产出 +50% · 信条抽选多一个候选（三选一变四选一）',
       goal: { t: 'veil' }, goalText: '掀起帘幕，完成飞升',
       tiers: [{ label: '完成挑战', cap: null }] },
-    { id: 'veil_turmoil', achievementKey: 'challengeVeilTurmoil', name: '动荡年代', icon: '🌊', badge: 'assets/challenges/challenge-veil-turmoil-illustrated.png', kind: '终局挑战',
+    { id: 'veil_turmoil', achievementKey: 'challengeVeilTurmoil', name: '动荡年代', icon: '🌊', badge: 'assets/challenges/challenge-veil-turmoil-illustrated-badge.webp', kind: '终局挑战',
       ascension: true,
       summary: '在最深的动荡里，依然把文明推向群星。',
       rule: '幸福度恒为最低档（动荡 ×0.80），奢侈品与奇观均无法抬升；直至研成《掀起帘幕》。',
       reward: '永久幸福度 +1',
       goal: { t: 'veil' }, goalText: '掀起帘幕，完成飞升',
       tiers: [{ label: '完成挑战', cap: null }] },
-    { id: 'veil_cramped', achievementKey: 'challengeVeilCramped', name: '繁盛市场今在此', icon: '🏪', badge: 'assets/challenges/challenge-veil-cramped-illustrated.png', kind: '三档挑战',
+    { id: 'veil_cramped', achievementKey: 'challengeVeilCramped', name: '繁盛市场今在此', icon: '🏪', badge: 'assets/challenges/challenge-veil-cramped-illustrated-badge.webp', kind: '三档挑战',
       ascension: true,
       summary: '仓廪逼仄偏要开成繁盛市场，把有限空间用到极致。',
       rule: '全部有上限资源的仓储上限 −30% / −50% / −70%（科研点等无上限资源不受影响）。',
@@ -319,7 +319,79 @@
       buildingCostSurchargePerTier: 0.5, storageCapacityBonusPerTier: 0.05,
       summary: '建筑成本随档位提高，仓储奖励逐档累积。',
       rule: '所有建筑成本按档位提高；每完成一档，永久提高有上限资源的仓储上限。',
-      reward: '', tiers: [{ label: '', buildingCostSurcharge: 0.5 }] }
+      reward: '', tiers: [{ label: '', buildingCostSurcharge: 0.5 }] },
+    /* ── 暗物质饥荒（2026-12-06 · ERA11 科技链）────────────────────────────────
+     * 挂在 ERA11《恒星冶炼 → 相对论动能武器》与《深空探索 → 近光速航行》两条链上：
+     * 星环暗物质档禁用 ⇒ 只能靠探针攒；探针发射周期按档位拉长；仓储上限减半。
+     * ⚠️ ascension:true 不是额外难度，是**可完成性的硬要求**：暗物质两种产源都要
+     *   《掀起帘幕》之后的科技（deep_space / stellar_smelting），而 doVeil 会重建本局
+     *   （startRun）——非飞升挑战会在终点那一刻被冲掉，永远结算不了。放在飞升组
+     *   才能跨普通轮回带着挑战走，掀幕当天由 doVeil 的 evaluate 收口。
+     * ⚠️ 档位参数只在 tiers[] 写一次：goal / probeCycleExtra 都从当前档取，
+     *   tick / rates / UI 各自读 economy 的同一个函数，不许在渲染层另写一份数字。 */
+    { id: 'dark_famine', achievementKey: 'challengeDarkFamine', name: '暗物质饥荒', icon: '🕳',
+      badge: 'assets/challenges/challenge-dark-famine-illustrated.webp', kind: '三档挑战', ascension: true,
+      summary: '星环暗物质档停用，探针发射被拉长，只能靠深空探针在单轮回内攒出暗物质。',
+      rule: '本轮太阳星环暗物质档禁用、暗物质仓储上限减半；探针发射周期按档位 +300% / +500% / +1000%。',
+      rewards: ['永久暗物质产出 +10%', '永久暗物质产出 +20%', '永久暗物质产出 +30%'],
+      /* goal 是「无档位上下文」的默认口径；真正判定走 award() 里的 tiersGoals[tier]。
+       * 两处数字同源写在 tiersGoals 里，goal 只给不传档位的调用方一个兜底。 */
+      goal: { t: 'gathered', r: 'darkmatter', n: 5000 }, goalText: '单轮回累计生产暗物质',
+      tiersGoals: [
+        { t: 'gathered', r: 'darkmatter', n: 5000 },
+        { t: 'gathered', r: 'darkmatter', n: 20000 },
+        { t: 'gathered', r: 'darkmatter', n: 50000 }
+      ],
+      goalTexts: ['单轮回累计生产 5,000 暗物质', '单轮回累计生产 20,000 暗物质', '单轮回累计生产 50,000 暗物质'],
+      tiers: [
+        { label: '第一档', probeCycleExtra: 3 },
+        { label: '第二档', probeCycleExtra: 5 },
+        { label: '第三档', probeCycleExtra: 10 }
+      ] },
+    /* ── 殖民船（原星海船团，2026-12-06 · ERA11 船链）────────────────────────────────────
+     * 目标 = 一次飞升周期里建成 10/20/30 座恒星际移民船团，读 meta.armada.cycleCount
+     * （真轮回 doBreak +1、掀幕 doVeil 清零）+ 本局已建；不是单局建成数。
+     * ⚠️ ascension:true 是硬要求：船团科技在《掀起帘幕》之后，普通轮回必须能带着挑战走。
+     * ⚠️ 达标即发奖（award 由主循环每 tick 的 evaluate 触发）——不写挑战进度到 s，
+     *    跨周期进度只在 meta.armada.cycleCount 这一处权威账本上。
+     * ⚠️ 造价加成 +100%/200%/500% 与奖励 +50%/100%/200% 只在 tiers[] 写一次：
+     *    前者读 wonder.discountedCost，后者读 economy.darkmatterOutMul。 */
+    { id: 'armada_flotilla', achievementKey: 'challengeArmadaFlotilla', name: '殖民船：一款后泰拉角色扮演游戏', icon: '🚢',
+      badge: 'assets/challenges/challenge-armada-flotilla-illustrated.webp', kind: '三档挑战', ascension: true,
+      summary: '船团造价大幅提高，要在一个飞升周期里连建十座以上的恒星际移民船团。',
+      rule: '本轮恒星际移民船团造价按档位 +100% / +200% / +500%；一次飞升周期内建成 10 / 20 / 30 座即通关。',
+      rewards: ['船团暗物质加成 +50%', '船团暗物质加成 +100%', '船团暗物质加成 +200%'],
+      goal: { t: 'armadaAscension', n: 10 }, goalText: '一次飞升建成恒星际移民船团',
+      tiersGoals: [
+        { t: 'armadaAscension', n: 10 },
+        { t: 'armadaAscension', n: 20 },
+        { t: 'armadaAscension', n: 30 }
+      ],
+      goalTexts: [
+        '一次飞升建成 10 座恒星际移民船团',
+        '一次飞升建成 20 座恒星际移民船团',
+        '一次飞升建成 30 座恒星际移民船团'
+      ],
+      tiers: [
+        { label: '第一档', armadaCostExtra: 1 },
+        { label: '第二档', armadaCostExtra: 2 },
+        { label: '第三档', armadaCostExtra: 5 }
+      ] },
+    /* ── 无尽天灾（2026-12-06 · 无限档 / 飞升组）────────────────────────────────
+     * 目标 = 击败终末天灾（s.crisis.defeated）。天灾只在掀幕之后出现 ⇒ ascension:true，
+     * 否则 doVeil 重建本局会把挑战冲掉。
+     * ⚠️ 敌方规模两条路：七国走 war.effectiveMaxScale 的 cap，天灾走 crisisEnemy 的
+     *    baseScale（后者 onTerminalCrisis 直接 return base、绕过 cap），两条都必须读同一个
+     *    enemyScaleMul 档位倍率，否则「包括天灾」落空。
+     * ⚠️ 奖励走 war.rate/powerParts 的**总军力**乘区（士兵 + 军校 + 克隆全来源）。
+     * ⚠️ 无限档参数只在 perTier 字段写一次：enemyScale +0.5/档、militaryGrowth +0.1/档。 */
+    { id: 'eternal_crisis', achievementKey: 'challengeEternalCrisis', name: '无尽天灾', icon: '🌀',
+      badge: 'assets/challenges/challenge-eternal-crisis-illustrated.webp', kind: '无限档挑战', ascension: true,
+      infiniteTiers: true, enemyScaleSurchargePerTier: 0.5, militaryGrowthBonusPerTier: 0.1,
+      summary: '敌方国力与终末天灾逐档膨胀，击退天灾才能解锁下一档。',
+      rule: '七阶敌国与终末天灾规模上限按档位 +50% / +100% / +150%…；击败终末天灾即通关本档。',
+      reward: '', tiers: [{ label: '' }],
+      goal: { t: 'crisisDefeated' }, goalText: '击败终末天灾' }
   ];
   var BY_ID = {};
   for (var i = 0; i < DEFINITIONS.length; i++) BY_ID[DEFINITIONS[i].id] = DEFINITIONS[i];
@@ -331,7 +403,8 @@
     anarchy: false, good_old_days: false, three_launch_sites: false, eternity_moment: 0, pacifist: false,
     weapon_critique: false, totalwar_doctrine: false, raider: false, conqueror: 0,
     veil_rush: 0, veil_abyss: 0, veil_starve: 0,
-    veil_nofaith: false, veil_turmoil: false, veil_cramped: 0, veil_temporal_pincer: 0, veil_eternity_moment: 0, veil_one_way: 0, land_gold: 0 } }; }
+    veil_nofaith: false, veil_turmoil: false, veil_cramped: 0, veil_temporal_pincer: 0, veil_eternity_moment: 0,     veil_one_way: 0, land_gold: 0,
+    dark_famine: 0, armada_flotilla: 0, eternal_crisis: 0 } }; }
   function progress(meta) {
     var c = meta && meta.challenges && meta.challenges.completed;
     return c || emptyProgress().completed;
@@ -353,7 +426,13 @@
     if (!d || !d.tiers.length) return null;
     var n = normalizeTierIndex(d, index);
     if (!d.infiniteTiers) return d.tiers[n];
-    return { label: '', buildingCostSurcharge: (Number(d.buildingCostSurchargePerTier) || 0.5) * (n + 1) };
+    var t = { label: '' };
+    /* ⚠️ 字段按定义挂：寸土寸金只有 buildingCost，无尽天灾只有 enemyScale/militaryGrowth。
+     *   早先无条件写 buildingCostSurcharge:0.5 会让任何新无限档挑战悄悄给建筑加价。 */
+    if (d.buildingCostSurchargePerTier) t.buildingCostSurcharge = Number(d.buildingCostSurchargePerTier) * (n + 1);
+    if (d.enemyScaleSurchargePerTier) t.enemyScaleSurcharge = Number(d.enemyScaleSurchargePerTier) * (n + 1);
+    if (d.militaryGrowthBonusPerTier) t.militaryGrowthBonus = Number(d.militaryGrowthBonusPerTier) * (n + 1);
+    return t;
   }
   function tierDone(id, meta) {
     var c = progress(meta), d = BY_ID[id];
@@ -602,6 +681,19 @@
     var conq = tierDone('conqueror', meta);
     return ([1, 0.95, 0.90, 0.85])[conq] || 1;
   }
+  /* 无尽天灾本局敌方规模倍率：七国与终末天灾共用，+50%/档（第 1 档 ×1.5）。
+   * ⚠️ 读 active(s) 而非 tierDone：goal 型达标后 active() 立刻返回 null ⇒ 限制当场解除。 */
+  function enemyScaleMul() {
+    var s = SB.game && SB.game.run ? SB.game.run() : null;
+    var a = active(s), tier = activeTier(s);
+    if (!a || a.id !== 'eternal_crisis' || !tier) return 1;
+    return 1 + Math.max(0, Number(tier.enemyScaleSurcharge) || 0);
+  }
+  /* 无尽天灾永久奖励：总军力产出 +10%/档（士兵 + 军校 + 克隆三条同源）。 */
+  function militaryGrowthMul(s) {
+    var done = tierDone('eternal_crisis', SB.game && SB.game.meta ? SB.game.meta() : null);
+    return 1 + 0.10 * Math.max(0, done);
+  }
   /* ══ 两个倍率读数，绝不可混用（2026-11-09 用户拍板 #1）═══════════════════
    * recordedMultiplier(s) ——「本局档位快照」，只依赖 s.challenge.id / tier。
    *   ⚠️ 不看 active()：goal 型一达成 active() 立刻返回 null（它的终点是 challengeDone），
@@ -767,6 +859,18 @@
     }
     if (goal.t === 'built') return !!(s.lvl && (s.lvl[goal.b] || 0) >= goal.n);
     if (goal.t === 'res') return !!(s.res && (s.res[goal.r] || 0) >= goal.n);
+    /* 单轮回累计产出（暗物质饥荒）：读 addRes 写的 s.got 台账，不是库存 —— 库存有上限，
+     * 拿库存判会永远差一截；got 每局由 freshRun 重置，天然满足「单轮回内」。 */
+    if (goal.t === 'gathered') return !!((s.got && (s.got[goal.r] || 0) || 0) >= goal.n);
+    /* 击败终末天灾（无尽天灾）：读 s.crisis.defeated，与 war.crisisDefeated 同一权威旗。 */
+    if (goal.t === 'crisisDefeated') return !!(s && s.crisis && s.crisis.defeated === true);
+    /* 一次飞升周期的船团累计（殖民船）：读 prestige.armadaCountThisAscension =
+     * meta.armada.cycleCount（真轮回 +1、掀幕清零）+ 本局已建。⚠️ 不读 s.got —— 船团是跨
+     * 轮回里程碑，每局只有一座；读单轮回台账会永远停在 1。主循环每 tick 判，达标即发奖。 */
+    if (goal.t === 'armadaAscension') {
+      return !!(SB.prestige && SB.prestige.armadaCountThisAscension
+        && SB.prestige.armadaCountThisAscension(s) >= goal.n);
+    }
     /* 发射场门槛在 dysonDone 置位的同一 tick 冻结，不能竣工后再补等级通关。 */
     if (goal.t === 'dysonLaunchSites') return !!(s.dysonDone && s.dysonLaunchSitesReady);
     /* 戴森球竣工（ERA10 终局，2026-11-02 加）：`s.dysonDone` 是 economy-tick 里
@@ -815,10 +919,13 @@
      *    判据与那处同源：tiers[当前档].cap，由 timedOut() 统一读。 */
     if (d.timed && timedOut(s)) return null;
     var tier = normalizeTierIndex(d, ch.tier);
+    /* 分档目标（暗物质饥荒 5000/20000/50000）：goalMet 本身读不到档位，
+     * 在这里把当前档的目标取出来，后面三处判定共用同一个 tierGoal。 */
+    var tierGoal = (d.tiersGoals && d.tiersGoals[tier]) || d.goal;
     if (d.id === 'veil_one_way' && oneWayRebirthCount(s, meta) > tierAt(d, tier).rebirthLimit) return null;
     var replay = !d.infiniteTiers && (ch.replay === true || tierDone(d.id, meta) >= tierLimit(d));
     if (replay) {
-      if (!goalMet(s, d.goal, veilDone)) return null;
+      if (!goalMet(s, tierGoal, veilDone)) return null;
       var replayOutcome = { id: d.id, name: d.name, tier: tier, label: challengeDisplayText(d, 'tierLabel', tier),
         reward: null, goalText: d.goalText, replay: true };
       s.challengeDone = true;
@@ -836,10 +943,22 @@
       }, '再次达成' + d.name + '：' + d.goalText + '。本局不重复发奖；如有对应排行榜，则会更新成绩。'));
       return replayOutcome;
     }
-    if (tier !== tierDone(d.id, meta) || !goalMet(s, d.goal, veilDone)) return null;
+    if (tier !== tierDone(d.id, meta) || !goalMet(s, tierGoal, veilDone)) return null;
     if (!meta.challenges) meta.challenges = emptyProgress();
     meta.challenges.completed = meta.challenges.completed || {};
     meta.challenges.completed[d.id] = d.tiers.length === 1 && !d.infiniteTiers ? true : tier + 1;
+    /* ⚠️ 2026-12-08：发奖成功后同步飞升挑战账本 —— 断「幽灵卡」的根。
+     *   award 原只写 completed[id]=tier+1，不动 meta.activeAscensionChallenge；
+     *   玩家通关第一档后点一次**普通轮回**，startRun（game.js:333/363）又把旧 tier:0
+     *   从这本账装回本局 ⇒ tierDone=1 而 s.challenge.tier=0，award 的判据
+     *   `tier !== tierDone` 从此永远返回 null，永久卡死、卡面还印「本轮挑战中 10/10」。
+     *   发奖即清（有限档）/ 写下一档（无限档）：账本不再落后于 completed。
+     *   掀幕路径 doVeil 在 evaluate 之后另有 `activeAscensionChallenge=null` 兜底，不冲突。 */
+    if (meta.activeAscensionChallenge && meta.activeAscensionChallenge.id === d.id) {
+      if (d.infiniteTiers) meta.activeAscensionChallenge = { id: d.id, tier: tier + 1,
+        replay: false, startedAt: Date.now() };
+      else meta.activeAscensionChallenge = null;
+    }
     var outcome = { id: d.id, name: d.name, tier: tier, label: challengeDisplayText(d, 'tierLabel', tier), reward: rewardFor(d, tier), goalText: d.goalText };
     s.challengeDone = true;
     s.challengeOutcome = outcome;
@@ -993,16 +1112,19 @@
     if (renderParts && typeof renderParts.challengeDefinitionText === 'function')
       return renderParts.challengeDefinitionText(def, field, tierIndex);
     if (!def) return '';
-    if (field === 'tierLabel' && def.infiniteTiers)
-      return challengeTr('challenge.definition.land_gold.tier_label', { tierNumber: Number(tierIndex) + 1 }, String(Number(tierIndex) + 1));
-    if (field === 'name' && def.infiniteTiers && Number(tierIndex) > 0)
-      return challengeTr('challenge.definition.land_gold.name_tiered', { tierNumber: Number(tierIndex) + 1 }, def.name);
-    if (field === 'name' && def.infiniteTiers)
-      return challengeTr('challenge.definition.land_gold.name', {}, def.name);
-    if (field === 'reward' && def.infiniteTiers)
-      return challengeTr('challenge.definition.land_gold.reward', {
-        storageCapacityPercent: 100 * (Number(def.storageCapacityBonusPerTier) || 0.05)
+    if (def.infiniteTiers) {
+      var pfx = 'challenge.definition.' + def.id;
+      var n = Number(tierIndex) + 1, params = { tierNumber: n };
+      if (field === 'tierLabel') return challengeTr(pfx + '.tier_label', params, String(n));
+      if (field === 'name' && n > 1) return challengeTr(pfx + '.name_tiered', params, def.name);
+      if (field === 'name') return challengeTr(pfx + '.name', params, def.name);
+      if (field === 'reward') return challengeTr(pfx + '.reward', {
+        tierNumber: n,
+        storageCapacityPercent: 100 * (Number(def.storageCapacityBonusPerTier) || 0.05),
+        enemyScalePercent: 100 * (Number(def.enemyScaleSurchargePerTier) || 0),
+        militaryGrowthPercent: 100 * (Number(def.militaryGrowthBonusPerTier) || 0)
       }, '');
+    }
     if (field === 'tierLabel' && tierAt(def, tierIndex)) return tierAt(def, tierIndex).label;
     if (field === 'reward' && def.tiers.length > 1) return def.rewards[tierIndex] || '';
     return def[field] || '';
@@ -1070,6 +1192,36 @@
     }, replay
       ? '再次挑战：' + d.name + ' · ' + challengeDisplayText(d, 'tierLabel', tier) + '（不重复发放奖励；如有对应排行榜，则会更新成绩）。'
       : '挑战开始：' + d.name + ' · ' + challengeDisplayText(d, 'tierLabel', tier)));
+    SB.game.renderAll();
+    return true;
+  }
+  /* 无限档「挑战下一档」（2026-12-07 用户拍板：破壳结果面板 + 挑战完成弹窗各给一颗）。
+   * 口径 = 「结算本局并直接开下一档」，等价于 begin() 的周目结算 + 自动接档，差别只有两点：
+   *   ① 破壳型无限档（寸土寸金）没有 goal ⇒ active() 在玩家点「解除限制」之前一直返回本局挑战
+   *      ⇒ canStart 恒 false，begin() 会被自己的挑战锁在门外。这里不能再问 canStart。
+   *   ② 不切到「挑战」页：玩家刚在破壳面板点完，下一局从巢穴开局才是他要的落点。
+   * ⚠️ 结算必须在这里做，与 begin 同口径：本局过了资格门却没结算就先换局 = 这一局的轮回点
+   *   与星屑静默蒸发。面板上的提示文案（next_tier_hint）承诺的就是这一条。
+   * ⚠️ 飞升无限档（无尽天灾）直接转交 begin()：beginAscensionCycle 要清周期账本、必要时当场
+   *   掀幕，这套逻辑只有一处，不许在这里照抄第二份。
+   * ⚠️ 只认已完成（challengeDone）：没通关就换档等于跳档，账本会写出 tier+1 却没有对应成绩。 */
+  function beginNext(id) {
+    var s = SB.game && SB.game.run ? SB.game.run() : null;
+    var a = id ? { id: id } : (s && s.challenge);
+    var d = a && BY_ID[a.id];
+    if (!d || !d.infiniteTiers) return false;
+    if (d.ascension) return begin(d.id);
+    /* ⚠️ 只看 challengeDone，不调 active()：破壳型通关后 active() 仍返回本局挑战（限制未解除），
+     *   拿它当门禁等于「打赢了反而开不了下一档」。 */
+    if (!s || !s.challengeDone) return false;
+    var tier = startTier(d.id, SB.game.meta());
+    if (!s.breakSettled && SB.prestige && SB.prestige.qualified && SB.prestige.qualified(s))
+      SB.prestige.doBreak(s, SB.game.emit, { silent: true, challengeStart: true });
+    SB.game.startRun({ challenge: { id: d.id, tier: tier, replay: false } });
+    SB.game.log(challengeTr('challenge.begin.next_tier_log', {
+      challengeName: challengeDisplayText(d, 'name', tier),
+      tierName: challengeDisplayText(d, 'tierLabel', tier)
+    }, '挑战继续：' + d.name + ' · ' + challengeDisplayText(d, 'tierLabel', tier) + '（上一档已结算，本档重新开局）。'));
     SB.game.renderAll();
     return true;
   }
@@ -1231,6 +1383,7 @@
     enemyRecoveryMul: enemyRecoveryMul, warCostMul: warCostMul,
     soldierOutputMul: soldierOutputMul, lootYieldMul: lootYieldMul,
     enemyScaleCapMul: enemyScaleCapMul,
+    enemyScaleMul: enemyScaleMul, militaryGrowthMul: militaryGrowthMul,
     /* 限制口径 / 档位快照口径。runMultiplier 保留永远与须臾终局挑战的旧口径；
      * shellMultiplier 是历史 API，现返回实际壳厚分母倍率（含飞升版新难题）。 */
     multiplier: multiplier, runMultiplier: recordedMultiplier, shellMultiplier: shellTargetMultiplier,
@@ -1247,7 +1400,7 @@
     warmHeatingBlocked: warmHeatingBlocked, canStart: canStart, canStartFresh: canStartFresh,
     prereqState: prereqState, prereqText: prereqText, prereqOk: prereqOk,
     startTier: startTier, isReplay: isReplay,
-    begin: begin, prepareStart: prepareStart,
+    begin: begin, prepareStart: prepareStart, beginNext: beginNext,
     oneWayRebirthCount: oneWayRebirthCount, onQualifiedRebirth: onQualifiedRebirth,
     resolveRun: resolveRun, rewardFor: rewardFor, goalMet: goalMet, evaluate: evaluate,
     seal: seal, sealRun: sealRun, release: release,

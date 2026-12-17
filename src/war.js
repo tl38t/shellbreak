@@ -223,8 +223,12 @@
     soldierOutput *= soldierPactMul * domainSoldierMul * domainFortressMul * creedMilitaryMul;
     var academyOutput = nonNegative(s.pop) * academyLevel * nonNegative(B.militaryAcademyPowerPerPopulationPerLevel);
     var cloneOutput = nonNegative(s.pop) * nonNegative(s.perk && s.perk.cloneMilitaryPowerPerPopulation);
+    /* 无尽天灾永久奖励（2026-12-06）：总军力产出 +10%/档，覆盖士兵+军校+克隆全来源。
+     * ⚠️ powerParts() 必须同步同一乘区，否则资源详情「分项之和 ≠ 净值」。 */
+    var crisisGrowthMul = SB.challenges && SB.challenges.militaryGrowthMul ? SB.challenges.militaryGrowthMul(s) : 1;
     var total = (soldierOutput + academyOutput + cloneOutput) * conquestProductionMultiplier(s)
-      * (SB.civic && SB.civic.militaryOutputMul ? SB.civic.militaryOutputMul(s) : 1);
+      * (SB.civic && SB.civic.militaryOutputMul ? SB.civic.militaryOutputMul(s) : 1)
+      * crisisGrowthMul;
     return isFinite(total) ? Math.max(0, total) : 0;
   }
   /* 军力来源分项（顶栏资源详情弹窗用）。格式与 economy.ratesParts 的 parts 对齐：
@@ -278,6 +282,8 @@
     var cloneOutput = nonNegative(s.pop) * nonNegative(s.perk && s.perk.cloneMilitaryPowerPerPopulation);
     var conquestMul = conquestProductionMultiplier(s);
     var civicMilitaryMul = SB.civic && SB.civic.militaryOutputMul ? SB.civic.militaryOutputMul(s) : 1;
+    var crisisGrowthMul = SB.challenges && SB.challenges.militaryGrowthMul ? SB.challenges.militaryGrowthMul(s) : 1;
+    var crisisGrowthLabel = tr('ui.resource.detail.power.eternal_crisis', null, '无尽天灾');
     var militaryLabel = tr('civic.data.galactic_council.name', null, '银河议会');
     var parts = [];
     if (soldierBase > 0) {
@@ -291,19 +297,22 @@
       if (creedMilitaryMul !== 1) sm.push([tr('faith.tenet.creed_bingkui.name'), creedMilitaryMul]);
       if (conquestMul !== 1) sm.push([tr('ui.resource.detail.power.conquest'), conquestMul]);
       if (civicMilitaryMul !== 1) sm.push([militaryLabel, civicMilitaryMul]);
-      parts.push({ l: tr('job.soldier.name'), v: soldierOutput * conquestMul * civicMilitaryMul, b: soldierBase, m: sm });
+      if (crisisGrowthMul !== 1) sm.push([crisisGrowthLabel, crisisGrowthMul]);
+      parts.push({ l: tr('job.soldier.name'), v: soldierOutput * conquestMul * civicMilitaryMul * crisisGrowthMul, b: soldierBase, m: sm });
     }
     if (academyOutput > 0) {
       var am = [];
       if (conquestMul !== 1) am.push([tr('ui.resource.detail.power.conquest'), conquestMul]);
       if (civicMilitaryMul !== 1) am.push([militaryLabel, civicMilitaryMul]);
-      parts.push({ l: tr('building.military_academy.name'), v: academyOutput * conquestMul * civicMilitaryMul, b: academyOutput, m: am });
+      if (crisisGrowthMul !== 1) am.push([crisisGrowthLabel, crisisGrowthMul]);
+      parts.push({ l: tr('building.military_academy.name'), v: academyOutput * conquestMul * civicMilitaryMul * crisisGrowthMul, b: academyOutput, m: am });
     }
     if (cloneOutput > 0) {
       var cm = [];
       if (conquestMul !== 1) cm.push([tr('ui.resource.detail.power.conquest'), conquestMul]);
       if (civicMilitaryMul !== 1) cm.push([militaryLabel, civicMilitaryMul]);
-      parts.push({ l: tr('ui.resource.detail.power.clone_attack', null, '克隆人的进攻'), v: cloneOutput * conquestMul * civicMilitaryMul, b: cloneOutput, m: cm });
+      if (crisisGrowthMul !== 1) cm.push([crisisGrowthLabel, crisisGrowthMul]);
+      parts.push({ l: tr('ui.resource.detail.power.clone_attack', null, '克隆人的进攻'), v: cloneOutput * conquestMul * civicMilitaryMul * crisisGrowthMul, b: cloneOutput, m: cm });
     }
     return parts;
   }
@@ -387,13 +396,20 @@
     if (!enemy) return 0;
     var base = nonNegative(enemy.baseScale);
     /* 终末危机规模按拍板的 15 × 七阶基准固定；普通敌国的挑战/器官规模修正不缩小它。 */
-    if (enemy.isTerminalCrisis === true) return base;
+    /* 无尽天灾挑战（2026-12-06）：天灾在此直接 return base、绕过下面的 cap 乘区，
+     * 必须单独乘同一条 enemyScaleMul，否则「包括天灾」落空。 */
+    if (enemy.isTerminalCrisis === true) {
+      var crisisScaleMul = SB.challenges && SB.challenges.enemyScaleMul ? SB.challenges.enemyScaleMul() : 1;
+      return base * crisisScaleMul;
+    }
     var faithReduction = clamp(nonNegative(enemy.faithReduction), 0, 0.30);
     var cultureReduction = clamp(nonNegative(enemy.cultureReduction), 0, 0.30);
     var cap = base * Math.max(0.40, 1 - faithReduction - cultureReduction);
     /* 征服者三档永久奖励：敌国规模上限 ×0.95/×0.90/×0.85（−5%/−10%/−15%）。
      * 与 faith/culture/soft_power 按敌国累积的削减是不同轴，此处叠加为全局永久乘区。 */
     if (SB.challenges && SB.challenges.enemyScaleCapMul) cap *= SB.challenges.enemyScaleCapMul();
+    /* 无尽天灾本局限制：七国规模上限 +50%/档（天灾在上分支同源）。 */
+    if (SB.challenges && SB.challenges.enemyScaleMul) cap *= SB.challenges.enemyScaleMul();
     /* 硅基承续 · 喉 LV3（2026-11-17）：敌国文明规模上限 −20%，与征服者 cap 乘子**相乘**（SPEC §7-7）。 */
     if (SB.veilFx) cap *= SB.veilFx.enemyCapMul();
     return cap;

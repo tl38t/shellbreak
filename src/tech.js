@@ -29,12 +29,17 @@
     return !!(SB.i18n && SB.i18n.isEnabled && SB.i18n.isEnabled() &&
       SB.i18n.getLocale && SB.i18n.getLocale() === 'en-US');
   }
-  function hasEnglishKey(key) {
-    var english = root.ShellbreakLocales && root.ShellbreakLocales['en-US'];
-    return !!(english && typeof english[key] === 'string');
+  function translatedLocaleEnabled() {
+    return !!(SB.i18n && SB.i18n.isEnabled && SB.i18n.isEnabled() &&
+      SB.i18n.getLocale && SB.i18n.getLocale() !== 'zh-CN');
+  }
+  function hasLocaleKey(key) {
+    var locale = SB.i18n && SB.i18n.getLocale ? SB.i18n.getLocale() : 'zh-CN';
+    var dictionary = root.ShellbreakLocales && root.ShellbreakLocales[locale];
+    return !!(dictionary && typeof dictionary[key] === 'string');
   }
   function tr(key, params, fallback) {
-    var value = isEnglishLocale() && hasEnglishKey(key) && SB.i18n.t
+    var value = translatedLocaleEnabled() && hasLocaleKey(key) && SB.i18n.t
       ? SB.i18n.t(key, params) : '';
     return value || fallback || '';
   }
@@ -387,7 +392,9 @@
     return (SB.game && SB.game.meta) ? SB.game.meta() : null;
   }
   function ascensionPathName(id) {
-    var fallback = id === 'si' ? '硅基承续' : id === 'gn' ? '生命织章' : id;
+    /* 2026-12-10 补 'vo'：虚境升华开放后，任何带 path 的条件（pathOpened / ascensionInvestment）
+     * 一旦指向它，旧码会把 id 原样印成「vo」—— i18n 缺词时的回退必须仍是中文名。 */
+    var fallback = id === 'si' ? '硅基承续' : id === 'gn' ? '生命织章' : id === 'vo' ? '虚境升华' : id;
     return tr('ui.veil.path.name.' + id, null, fallback);
   }
   function ascensionPathInvestment(path) {
@@ -872,12 +879,10 @@
         return { txt: (_cd ? '已装备' : '需装备') + '政策卡「' + policyName(c.id) + '」', now: _cd ? 1 : 0, need: 1 };
       }
       /* ⚠️ 2026-11-15 修复「新增军事科技卡片上尤里卡条件是空的」：
-       *    tr() 是**英文专用覆盖层**（只有 en-US 才查词库，否则返回 fallback），
-       *    而全树其它 cond 类型的中文都在这里硬编码。改前这两条把中文也交给 tr
-       *    且 fallback 传空串 ⇒ zh-CN / zh-TW 下 txt=''：树卡只剩「尤里卡 · 」+ 进度条，
-       *    详情卡退化成占位「尤里卡条件」，追踪坞印一行空白。
-       *    中文必须与 zh-CN 词库那四个 key 的文案逐字一致；英文由外层 condShort()
-       *    用 en-US key 覆盖，不在这里管。 */
+       *    tr() 在明确启用的 Steam/Electron 界面读取当前语言，TapTap/未知环境用 fallback；
+       *    因此 fallback 不能传空串，否则简中路径会退化成空条件，树卡只剩「尤里卡 · 」+ 进度条，
+       *    详情卡退化成占位「尤里卡条件」，追踪坞印一行空白。这里保留完整简中回退，
+       *    已启用的英文与繁中再由 tr() 或外层 condShort() 读取对应词典。 */
       case 'campaignStage': {
         var _cs = s.war && s.war.campaignStage || 0;
         return { txt: tr('tech.condition.progress.campaign_stage', { current: _cs, required: c.n || 1 },
@@ -905,11 +910,11 @@
 
   function condShort(s, c) {
     var old = condShortZh(s, c);
-    if (!old || !isEnglishLocale() || !c) return old;
+    if (!old || !translatedLocaleEnabled() || !c) return old;
     var key = '', params = {}, now = old.now, need = old.need, txt;
     switch (c.t) {
       case 'built': key = 'built'; params = { buildingName: bName(c.b), current: now, required: need }; break;
-      case 'all': return { txt: tr('tech.condition.progress.all_needed', { conditions: (c.of || []).map(function (sub) { return condText(sub, s); }).join('; ') }, old.txt), now: now, need: need };
+      case 'all': return { txt: tr('tech.condition.progress.all_needed', { conditions: (c.of || []).map(function (sub) { return condText(sub, s); }).join(isEnglishLocale() ? '; ' : '；') }, old.txt), now: now, need: need };
       case 'geekTerra': return { txt: tr(s.geek && s.geek.terraDone ? 'tech.condition.geek_terra.complete' : 'tech.condition.geek_terra.required', null, old.txt), now: now, need: need };
       case 'total': key = 'total_buildings'; params = { current: now, required: need }; break;
       case 'res': key = 'resource_stock'; params = { resourceName: resName(c.r), current: Math.floor(now), required: need }; break;
@@ -1008,7 +1013,7 @@
     var upgrades = SB.UPGRADES || [];
     for (var i = 0; i < upgrades.length; i++) if (upgrades[i].id === id) {
       var key = 'upgrade.' + snakeCase(id) + '.name';
-      if (!hasEnglishKey(key)) key = 'content.' + snakeCase(id) + '.name';
+      if (!hasLocaleKey(key)) key = 'content.' + snakeCase(id) + '.name';
       return localizedName(key, upgrades[i].name);
     }
     return '未知工坊升级';
@@ -1054,9 +1059,9 @@
   function resName(id) {
     var item = SB.RESS && SB.RESS[id], fallback = item ? item.name : '未知资源';
     var key = RESOURCE_NAME_KEYS[id] || 'resource.' + snakeCase(id) + '.name';
-    if (!root.ShellbreakLocales || !root.ShellbreakLocales['en-US'] || !root.ShellbreakLocales['en-US'][key]) {
+    if (!hasLocaleKey(key)) {
       var contentKey = 'content.' + snakeCase(id) + '.name';
-      if (root.ShellbreakLocales && root.ShellbreakLocales['en-US'] && root.ShellbreakLocales['en-US'][contentKey]) key = contentKey;
+      if (hasLocaleKey(contentKey)) key = contentKey;
     }
     return localizedName(key, fallback);
   }
@@ -1501,7 +1506,7 @@
   }
 
   function translatedTemplate(key, source, special) {
-    if (!isEnglishLocale() || !hasEnglishKey(key)) return '';
+    if (!translatedLocaleEnabled() || !hasLocaleKey(key)) return '';
     var info = SB.ui && SB.ui.renderParts && SB.ui.renderParts.info;
     var params = info && info.englishTemplateParams
       ? info.englishTemplateParams(key, source, special) : (special || {});
@@ -1510,7 +1515,7 @@
   }
   function localizedEffectSummary(t, includeUnlockDesc) {
     includeUnlockDesc = includeUnlockDesc !== false;
-    if (!isEnglishLocale()) {
+    if (!translatedLocaleEnabled()) {
       var source = effectText(t);
       if (source === '（无直接效果）') source = t.effectDesc || '无直接数值加成';
       if (includeUnlockDesc && t.unlockDesc) source += '；' + t.unlockDesc;
@@ -1546,7 +1551,7 @@
         } else if (k === 'unlockBuild') {
           var buildingNames = (v || []).map(function (b) { return bName(b) + coBuildTagHtml(b); }).join(', ');
           var buildingLine = translatedTemplate('tech.effect.unlock_buildings', '', { buildingNames: buildingNames });
-          if (!buildingLine) buildingLine = 'Unlocks buildings: ' + buildingNames;
+          if (!buildingLine) buildingLine = (isEnglishLocale() ? 'Unlocks buildings: ' : '解锁建筑：') + buildingNames;
           if (buildingLine) out.push(buildingLine);
         } else if (k === 'unlockJob') {
           var jobNames = (v || []).map(jobName).join(', ');
@@ -1559,7 +1564,7 @@
           if (seasonLine) out.push(seasonLine);
         } else {
           key = labelKeys[k] ? 'tech.effect.label.' + labelKeys[k] : '';
-          if (!key || !hasEnglishKey(key)) continue;
+          if (!key || !hasLocaleKey(key)) continue;
           var effectName = tr(key, null, '');
           var effectLine = ADD[k]
             ? tr('tech.effect.additive', { effectName: effectName,
@@ -1569,13 +1574,13 @@
           if (effectLine && !/\{[A-Za-z0-9_]+\}/.test(effectLine)) out.push(effectLine);
         }
       }
-      summary = out.join('; ') || tr('tech.effect.none', null, 'No direct effect.');
+      summary = out.join(isEnglishLocale() ? '; ' : '；') || tr('tech.effect.none', null, '无直接效果。');
     }
-    if (includeUnlockDesc && t.unlockDesc && hasEnglishKey('tech.' + t.id + '.unlock_desc')) {
+    if (includeUnlockDesc && t.unlockDesc && hasLocaleKey('tech.' + t.id + '.unlock_desc')) {
       var unlock = translatedTemplate('tech.' + t.id + '.unlock_desc', t.unlockDesc);
-      if (unlock) summary += '; ' + unlock;
+      if (unlock) summary += (isEnglishLocale() ? '; ' : '；') + unlock;
     }
-    return summary || tr('tech.effect.no_direct_numeric_bonus', null, 'No direct numerical bonus.');
+    return summary || tr('tech.effect.no_direct_numeric_bonus', null, '无直接数值加成。');
   }
 
   // ── 纪元推进 ─────────────────────────────────────────────────────
@@ -1623,7 +1628,7 @@
     if (!slug) return era[field] || '';
     var key = field === 'description' && era.id === 5
       ? 'research.era.shellbreak.description' : 'tech.era.' + slug + '.' + field;
-    if (!hasEnglishKey(key)) return era[field] || '';
+    if (!hasLocaleKey(key)) return era[field] || '';
     var params = era.id === 5 && field === 'description' ? { shellThicknessPercent: 25 } : null;
     return tr(key, params, era[field] || '');
   }
@@ -1767,7 +1772,7 @@
   }
   function condText(c, s) {
     var old = condTextZh(c, s);
-    if (!old || !isEnglishLocale() || !c) return old;
+    if (!old || !translatedLocaleEnabled() || !c) return old;
     if ((c.t === 'pathOpened' && c.id) || c.t === 'armadaAscension'
         || c.t === 'ascensionInvestment' || c.t === 'ascensionSpent') return old;
     var key = '', params = {};
@@ -1827,7 +1832,7 @@
   function jobName(id) {
     for (var i = 0; SB.JOBS && i < SB.JOBS.length; i++) if (SB.JOBS[i].id === id) {
       var key = 'job.' + id + '.name';
-      if (!hasEnglishKey(key)) key = 'job.name.' + id;
+      if (!hasLocaleKey(key)) key = 'job.name.' + id;
       return localizedName(key, SB.JOBS[i].name);
     }
     return '未知职业';

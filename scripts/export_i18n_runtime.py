@@ -30,6 +30,10 @@ INVENTORY = ROOT / "outputs/01a1a5d6-2784-7eb0-9310-cc0f0d8bb4b9/i18n_text_inven
 ZH_OUT = ROOT / "src/locales/zh-CN.js"
 EN_OUT = ROOT / "electron/locales/en-US.js"
 TC_OUT = ROOT / "electron/locales/zh-TW.js"
+DE_OUT = ROOT / "electron/locales/de-DE.js"
+RU_OUT = ROOT / "electron/locales/ru-RU.js"
+JA_OUT = ROOT / "electron/locales/ja-JP.js"
+KO_OUT = ROOT / "electron/locales/ko-KR.js"
 SHEET_NAME = "文案底表"
 NS = {
     "m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
@@ -55,6 +59,14 @@ COLUMNS = {
     "status": "英文状态",
     "tc": "繁體中文（zh-TW，游戏内）",
     "tc_status": "繁中（游戏内）状态",
+    "de": "德文（de-DE，游戏内）",
+    "de_status": "德文（游戏内）状态",
+    "ru": "俄语（ru-RU，游戏内）",
+    "ru_status": "俄语（游戏内）状态",
+    "ja": "日本語（ja-JP）",
+    "ja_status": "日语（ja-JP）状态",
+    "ko": "한국어（ko-KR，游戏内）",
+    "ko_status": "韩语（ko-KR，游戏内）状态",
 }
 
 
@@ -160,6 +172,59 @@ def locale_rows(inventory: list[dict]) -> dict[str, tuple[str, str | None, str |
     return entries
 
 
+def german_rows(inventory: list[dict], active_keys: set[str]) -> dict[str, str]:
+    """Resolve approved de-DE strings by semantic key; drafts never enter runtime."""
+    entries: dict[str, str] = {}
+    for row in inventory:
+        key = row.get(COLUMNS["key"])
+        if key not in active_keys:
+            continue
+        candidate = row.get(COLUMNS["de"])
+        if row.get(COLUMNS["de_status"]) != "已校对" or not isinstance(candidate, str) or not candidate:
+            continue
+        previous = entries.get(key)
+        if previous is not None and previous != candidate:
+            raise ValueError(f"Conflicting de-DE values for {key}: {previous!r} vs {candidate!r}")
+        entries[key] = candidate
+    return entries
+
+
+def korean_rows(inventory: list[dict], active_keys: set[str]) -> dict[str, str]:
+    """Resolve approved ko-KR strings by semantic key; drafts never enter runtime."""
+    entries: dict[str, str] = {}
+    for row in inventory:
+        key = row.get(COLUMNS["key"])
+        if key not in active_keys:
+            continue
+        candidate = row.get(COLUMNS["ko"])
+        if row.get(COLUMNS["ko_status"]) != "已校对" or not isinstance(candidate, str) or not candidate:
+            continue
+        previous = entries.get(key)
+        if previous is not None and previous != candidate:
+            raise ValueError(f"Conflicting ko-KR values for {key}: {previous!r} vs {candidate!r}")
+        entries[key] = candidate
+    return entries
+
+
+def locale_translation_rows(
+    inventory: list[dict], active_keys: set[str], locale: str, value_column: str, status_column: str,
+) -> dict[str, str]:
+    """Resolve one reviewed runtime locale by key; drafts never enter runtime."""
+    entries: dict[str, str] = {}
+    for row in inventory:
+        key = row.get(COLUMNS["key"])
+        if key not in active_keys:
+            continue
+        candidate = row.get(COLUMNS[value_column])
+        if row.get(COLUMNS[status_column]) != "已校对" or not isinstance(candidate, str) or not candidate:
+            continue
+        previous = entries.get(key)
+        if previous is not None and previous != candidate:
+            raise ValueError(f"Conflicting {locale} values for {key}: {previous!r} vs {candidate!r}")
+        entries[key] = candidate
+    return entries
+
+
 def render_js(locale: str, values: dict[str, str], total_keys: int) -> str:
     payload = json.dumps(values, ensure_ascii=False, indent=2, sort_keys=True)
     coverage = json.dumps({
@@ -236,7 +301,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--locale",
-        choices=("all", "zh-CN", "en-US", "zh-TW"),
+        choices=("all", "zh-CN", "en-US", "zh-TW", "de-DE", "ru-RU", "ja-JP", "ko-KR"),
         default="all",
         help="limit export/check to one runtime locale (default: all)",
     )
@@ -262,7 +327,34 @@ def main() -> int:
         "en-US": (EN_OUT, render_js("en-US", {key: value[1] for key, value in entries.items() if value[1]}, len(entries))),
         "zh-TW": (TC_OUT, render_js("zh-TW", {key: value[2] for key, value in entries.items() if value[2]}, len(entries))),
     }
-    selected = all_bundles if args.locale == "all" else {args.locale: all_bundles[args.locale]}
+    german = german_rows(inventory, set(entries))
+    german_bundle = (DE_OUT, render_js("de-DE", german, len(entries)))
+    russian = locale_translation_rows(inventory, set(entries), "ru-RU", "ru", "ru_status")
+    russian_bundle = (RU_OUT, render_js("ru-RU", russian, len(entries)))
+    japanese = locale_translation_rows(inventory, set(entries), "ja-JP", "ja", "ja_status")
+    japanese_bundle = (JA_OUT, render_js("ja-JP", japanese, len(entries)))
+    korean = korean_rows(inventory, set(entries))
+    korean_bundle = (KO_OUT, render_js("ko-KR", korean, len(entries)))
+    runtime_bundles = {
+        **all_bundles,
+        "de-DE": german_bundle,
+        "ru-RU": russian_bundle,
+        "ja-JP": japanese_bundle,
+        "ko-KR": korean_bundle,
+    }
+    if args.locale == "all":
+        selected = dict(all_bundles)
+        # Keep staged German out of the default release gate until every active key is approved.
+        if len(german) == len(entries):
+            selected["de-DE"] = german_bundle
+        if len(russian) == len(entries):
+            selected["ru-RU"] = russian_bundle
+        if len(japanese) == len(entries):
+            selected["ja-JP"] = japanese_bundle
+        if len(korean) == len(entries):
+            selected["ko-KR"] = korean_bundle
+    else:
+        selected = {args.locale: runtime_bundles[args.locale]}
 
     registered_keys = {
         key for row in inventory
@@ -270,16 +362,28 @@ def main() -> int:
     }
     statuses_by_locale: dict[str, dict[str, set[str]]] = {}
     for locale in selected:
-        status_column = COLUMNS["tc_status"] if locale == "zh-TW" else COLUMNS["status"]
+        status_column = {
+            "zh-TW": COLUMNS["tc_status"],
+            "de-DE": COLUMNS["de_status"],
+            "ru-RU": COLUMNS["ru_status"],
+            "ja-JP": COLUMNS["ja_status"],
+            "ko-KR": COLUMNS["ko_status"],
+        }.get(locale, COLUMNS["status"])
         statuses_by_key: dict[str, set[str]] = {}
         for row in inventory:
             key = row.get(COLUMNS["key"])
             if isinstance(key, str) and key:
                 statuses_by_key.setdefault(key, set()).add(str(row.get(status_column) or ""))
         statuses_by_locale[locale] = statuses_by_key
-    locale_indexes = {"zh-CN": 0, "en-US": 1, "zh-TW": 2}
     expected_keys = {
-        locale: {key for key, value in entries.items() if value[locale_indexes[locale]] is not None}
+        locale: (
+            set(entries) if locale == "zh-CN"
+            else set(german) if locale == "de-DE"
+            else set(russian) if locale == "ru-RU"
+            else set(japanese) if locale == "ja-JP"
+            else set(korean) if locale == "ko-KR"
+            else {key for key, value in entries.items() if value[1 if locale == "en-US" else 2] is not None}
+        )
         for locale in selected
     }
     current_keys = {locale: bundle_keys(path) for locale, (path, _) in selected.items()}
@@ -305,7 +409,12 @@ def main() -> int:
     }
     source_inactive = inactive_source_keys - source_platform_only
     referenced_stale = {
-        locale: {key for key in keys - expected_keys[locale] if key in source}
+        # TapTap-only messages can remain referenced by the shared source while
+        # being intentionally absent from Steam/Electron locale bundles.
+        locale: {
+            key for key in keys - expected_keys[locale]
+            if key in source and key not in source_platform_only
+        }
         for locale, keys in current_keys.items()
     }
     referenced_stale = {locale: keys for locale, keys in referenced_stale.items() if keys}
@@ -351,7 +460,14 @@ def main() -> int:
         return 2
 
     missing = {
-        locale: [key for key, value in entries.items() if locale != "zh-CN" and value[1 if locale == "en-US" else 2] is None]
+        locale: (
+            [] if locale == "zh-CN"
+            else [key for key in entries if key not in german] if locale == "de-DE"
+            else [key for key in entries if key not in russian] if locale == "ru-RU"
+            else [key for key in entries if key not in japanese] if locale == "ja-JP"
+            else [key for key in entries if key not in korean] if locale == "ko-KR"
+            else [key for key, value in entries.items() if value[1 if locale == "en-US" else 2] is None]
+        )
         for locale in selected
     }
     incomplete = {locale: keys for locale, keys in missing.items() if keys} if args.require_complete else {}

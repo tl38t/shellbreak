@@ -1664,3 +1664,24 @@ meta.tide + meta.spent === meta.tideEarnedTotal
    10000/1000。判据读 `dysonPct`（内部走 `challenges.dysonSailCap/dysonNodeCap`），绝不读死 CFG 常量。
 6. **验证**：`sim/probe_dyson_autostop.mjs`（21 条，含未达标照发、达标冻结、老档补旗、rates 归零、
    不占流、不误报缺料、跨上限边界、挑战倍率档）；回归锁 `sim/e2e-suites/era10-content.mjs` ⑦b。
+
+## 五点三十九、飞升路径「开闸」= 三处玩家门 + 一处效果常量，漏一处就是「面板可选、收益为 0」（2026-12-10 · 虚境升华开放）
+1. **三处玩家门**，缺一不可：
+   `prestige.OPENABLE_IDS`（掀幕确认面板的可选池）→ `ui/veil-hub-ui.js` 的 `PATHS[].wip / preview`
+   （卡片刻不刻成入口）→ `voidFx.playable()`（效果结不结算）。前两处只决定「能不能点」，第三处决定「点了有没有用」。
+2. ⚠️ **只改前两处 = 最坏的假功能**：五领域面板照常渲染、等级照常扣飞升点，但
+   `domainLv / wonderOwned / recordWonderBuild` 三个读点同时判 `playable()`，恒返回 0 / false ⇒
+   所有赐福、信条、奇观都不进结算，且**不会抛任何错**。反之只改 `playable` 而不动 `OPENABLE_IDS`，
+   玩家永远开不到。开闸时三处必须在同一版里改完。
+3. **跨周目所有权只住 meta**：效果一律读 `meta.veil.paths.void`（领域等级 / 奇观真实账本），
+   `s.wonders` 只在当局建成的瞬间被顺带置位、随 `freshRun` 消失。新增同类机制沿用这条，
+   别往 `s` 里塞持久所有权（否则普通轮回就把奖励洗掉了）。
+4. **开闸不改数值**：探索 1 点、升级 3 / 5 点、领域三档 30·50·70 与 50·100·200、三奇观各 1000 材料，
+   全是开闸前就写在代码里的既有实装值。改倍率属**标定**，等用户拍板，别在开闸这一版顺手调。
+5. ⚠️ **更新日志 key 的「无引用」扫描必须扫 `src/config.js`**：`CFG.CHANGELOG` 是按
+   `'changelog.xxx'` 纯字符串引用的，不在 `tr(...)` 调用点里，通用扫描会看不见它。2026-12-10
+   抓到 6 条日志词（buy_button_height / darkmatter_ring_scale / darkmatter_ring_state /
+   probe_progress / launch_countdown / probe_after_dyson）被误标「已废弃」并从词库剔除 ⇒
+   面板会直接印出语义 key，`_repack.py` 的日志守卫也会失败。归档前先按 key 回查 config.js。
+6. **验证**：`sim/e2e-suites/veil.mjs` ⑦.7（playable 真开 / domainLv 读 meta / 赐福进乘区 /
+   奇观等级门 / 录账本后才给乘区）+ ⑥（三条路径自选、已开启退池、空池照常掀幕）。

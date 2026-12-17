@@ -75,6 +75,10 @@
   function englishLocale() {
     return !!(SB.i18n && SB.i18n.getLocale && SB.i18n.getLocale() === 'en-US');
   }
+  function translatedLocaleEnabled() {
+    return !!(SB.i18n && SB.i18n.isEnabled && SB.i18n.isEnabled() &&
+      SB.i18n.getLocale && SB.i18n.getLocale() !== 'zh-CN');
+  }
   function snakeCase(value) {
     return String(value || '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
   }
@@ -99,11 +103,11 @@
     return 'prestige.tide_tree.' + snakeCase(perk && perk.id) + '.description';
   }
   function localizedPerkName(perk) {
-    if (!perk || !englishLocale()) return perk ? perk.name : '';
+    if (!perk || !translatedLocaleEnabled()) return perk ? perk.name : '';
     return tr(perkLocaleKey(perk, 'name'), null, perk.name);
   }
   function localizedPerkDescription(perk, state, meta) {
-    if (!perk || !englishLocale()) return perk ? perk.desc : '';
+    if (!perk || !translatedLocaleEnabled()) return perk ? perk.desc : '';
     var key = perkLocaleKey(perk, 'description'), special = {};
     if (perk.id === 'autoClick') special.clickRate = Math.min(perk.n || 1, Math.max(1, (state && state.lv) || 0));
     if (perk.dyn === 'loop5') {
@@ -115,6 +119,42 @@
     var value = SB.i18n && SB.i18n.t ? SB.i18n.t(key, params) : '';
     return value && !/\{[A-Za-z0-9_]+\}/.test(value) ? value : perk.desc;
   }
+  /* 本文件其余文案直接拼 tr 结果（词库可信），但自动升级控件要写进 title 属性，
+   * 引号必须转义 —— 这里单独备一个转义函数，不依赖 render.js 的 htmlText（它没导出）。 */
+  function autoTreeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  /* 跨周目商店自动升级开关（2026-12-08）：轮回页与星屑页共用这一个落点，
+   * 塞进各自的 .meta-tree-intro 里、紧贴进度统计。
+   * ⚠️ 买断已改为树 perk 节点（轮回自转 / 星屑自转），这里只渲染开关：
+   *    节点未点亮 ⇒ 返回空串；点亮后默认关，玩家自己拨。
+   * 结构复用自动研究的 .sw / .sw-track，input.js 的 closest 委托与
+   * 50-module-polish.css 的开关样式两边都吃到。 */
+  function autoTreeMarkup(kind) {
+    var tide = kind === 'tide';
+    var m = SB.game && SB.game.meta ? SB.game.meta() : null;
+    var bought = tide
+      ? !!(m && m.perks && m.perks.autoTreeTide > 0)
+      : !!(m && m.starPerks && m.starPerks.starAutoTree > 0);
+    if (!bought) return '';
+    var onKey = tide ? 'autoTreeOnTide' : 'autoTreeOnStar';
+    var on = !!(m && m[onKey] === true);
+    var treeName = tr(tide ? 'ui.prestige.tree.title' : 'ui.render.pane_star_dome.treasures_of_the_stars',
+      null, tide ? '潮汐之树' : '星之至宝');
+    var label = tr('ui.auto_tree.label', { treeName: treeName }, '自动升级' + treeName);
+    var hint = tr(on ? 'research.auto.state.on' : 'research.auto.state.off', null, on ? '已开启' : '已关闭');
+    var tip = tr('ui.auto_tree.tooltip', { treeName: treeName },
+      '按目录顺序自动点亮有限节点（不含无限节点），每个节点仍照常扣费；需先点亮树上的自转节点，开关默认关闭。');
+    var inner = '<span class="sw-track" aria-hidden="true"><span class="sw-knob"></span></span>' +
+      '<span class="sw-copy"><b>' + autoTreeHtml(label) + '</b><i>' + autoTreeHtml(hint) + '</i></span>';
+    return '<div class="auto-research-bar auto-tree-bar"><button type="button" class="sw' + (on ? ' on' : '') +
+      '" role="switch" aria-checked="' + on + '" data-auto-tree="' + kind + '" title="' + autoTreeHtml(tip) + '">' +
+      inner + '</button></div>';
+  }
+
   function treeProgress(treeKey, progress) {
     var tree = null;
     for (var i = 0; i < META_TREES.length; i++) if (META_TREES[i].key === treeKey) { tree = META_TREES[i]; break; }
@@ -284,6 +324,7 @@
       '<div class="meta-tree-progress"><span>' + tr('ui.prestige.tree.progress.activated_nodes', null, '已点亮节点') + '</span><b>' + ownedNodes + '<i> / ' + totalNodes + '</i></b>' +
       '<div class="meta-tree-progress-track"><i style="width:' + (totalNodes ? ownedNodes / totalNodes * 100 : 0) + '%"></i></div>' +
       '<small>' + tr('ui.prestige.tree.total_upgrade_levels', { levelCount: totalLevels }, '累计强化 {levelCount} 阶') + '</small></div>' +
+      autoTreeMarkup('tide') +
       '<nav class="meta-tree-jump-list" aria-label="' + tr('ui.prestige.tree.jump_list.aria_label', null, '各天赋树进度与跳转') + '"><span>' + tr('ui.prestige.tree.jump_list.label', null, '各天赋树 · 点击跳转') + '</span><div class="meta-tree-jump-grid">';
     for (var ji = 0; ji < trees.length; ji++) {
       var jumpTree = trees[ji], jumpProgress = treeProgressByKey[jumpTree.key] || { owned: 0, total: 0 };
@@ -377,6 +418,7 @@
   }
 
   parts.paneMeta = paneMeta;
+  parts.autoTreeMarkup = autoTreeMarkup;
   parts.metaPerkInfo = metaPerkInfo;
   parts.toggleTreeFold = toggleTreeFold;
   parts.isTreeFolded = function (key) { return !!TREE_FOLD[key]; };

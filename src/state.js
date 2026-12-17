@@ -60,6 +60,11 @@
        * 设置开关（localStorage shellbreak.onboarding）是另一回事：玩家偏好，不进周目存档。 */
       onboardSeen: false,
       autoResearch: { tech: false, civic: false },
+      /* 跨周目商店自动升级（2026-12-08）：做成树上的 perk 节点（轮回自转 / 星屑自转），
+       * 买断事实源 = meta.perks.autoTreeTide / meta.starPerks.starAutoTree（走正式 buy API），
+       * 这里只存两个开关旗标，默认**关**（与 autoResearch 同款：买了不自动花钱，玩家自己拨）。
+       * ⚠️ 旧独立买断旗标 autoTreeBuy* 已在迁移里折算成 perk 等级，这里不再保留。 */
+      autoTreeOnTide: false, autoTreeOnStar: false,
       /* 三类自动化「是否记忆上周目」偏好（2026-11-18 用户拍）：默认全开 = 轮回后把状态带进新周目。
        *   upg      → s.autoUpg（区域建筑逐建筑「自动建造/升级」开关，当局字段，startRun 播种）
        *   slots    → s.autoSlots（工坊自动制作槽，当局字段，startRun 播种，按新局 slotCap 截断）
@@ -140,7 +145,7 @@
         starAlienOutput1: 0, starAlienOutput2: 0, starAlienOutput3: 0, starAlienOutput4: 0, starAlienOutputResonance: 0, starTerraform1: 0, starTerraform2: 0,
         earlyAutoBuildCore: 0, earlyAutoBuildFood: 0, earlyAutoBuildWorkshop: 0, earlyAutoBuildTrade: 0,
         earlyAutoBuildAcademy: 0, earlyAutoBuildCivic: 0, earlyAutoBuildFaith: 0, earlyAutoBuildSpace: 0,
-        starHeritageReroll: 0 }, starPerksVersion: 0 };
+        starAutoTree: 0, starHeritageReroll: 0 }, starPerksVersion: 0 };
   }
   function emptyPerks() {
     /* 轮回商店增益的运行时累加表。键必须与 config.PERKS 各商品的 apply 键一致；
@@ -151,6 +156,8 @@
        * 倍率存 meta.skydrillMul，由 SB.shell.skydrillMul(s) 单点读，别在这里塞数值。 */
       drillOverdrive: 0,
       autoStudy: 0, autoCivic: 0, autoCraft: 0, civicPlan: 0, wonderPlan: 0,
+      /* 树 perk 的运行时镜像：轮回自转 / 星屑自转（解锁自动升级器，开关住 meta）。 */
+      autoTreeTide: 0, starAutoTree: 0,
       /* ⚠️ 2026-10-05 新增 8 键（资源线专项 + 建造减耗）。**同文件多处改动必须串行**，
        * 写完必须回盘 grep 终值确认没被后一次覆盖（同判据见 JUDGMENTS §五点十一）。 */
       coralPact: 0, mineTax: 0, algaeCrop: 0, furnaceBoost: 0,
@@ -1050,6 +1057,17 @@
     }
     if (!m.autoResearch || typeof m.autoResearch !== 'object' || Array.isArray(m.autoResearch)) m.autoResearch = {};
     m.autoResearch = { tech: m.autoResearch.tech === true, civic: m.autoResearch.civic === true };
+    /* 自动升级：旧版「独立买断」旗标折算成 perk 等级（付过 100 点的老档不亏），
+     * 之后事实源只剩 meta.perks / meta.starPerks；开关不能脱离 perk 独立为真。 */
+    ['autoTreeOnTide', 'autoTreeOnStar'].forEach(function (k) { m[k] = m[k] === true; });
+    if (m.autoTreeBuyTide === true && m.perks && !(m.perks.autoTreeTide > 0)) m.perks.autoTreeTide = 1;
+    if (m.autoTreeBuyStar === true) {
+      if (!m.starPerks || typeof m.starPerks !== 'object') m.starPerks = {};
+      if (!(m.starPerks.starAutoTree > 0)) m.starPerks.starAutoTree = 1;
+    }
+    delete m.autoTreeBuyTide; delete m.autoTreeBuyStar;
+    if (!(m.perks && m.perks.autoTreeTide > 0)) m.autoTreeOnTide = false;
+    if (!(m.starPerks && m.starPerks.starAutoTree > 0)) m.autoTreeOnStar = false;
     /* 三类自动化记忆偏好（2026-11-18）：缺字段 / 脏值一律按「开」⇒ 老存档零迁移即获新能力。
      * 只认严格 true 为关（`x !== false`），与 game.js 的 autoMemoryPref 同一口径。 */
     if (!m.memAuto || typeof m.memAuto !== 'object' || Array.isArray(m.memAuto)) m.memAuto = {};
@@ -1067,7 +1085,8 @@
       anarchy: true, good_old_days: true, three_launch_sites: true, eternity_moment: true, pacifist: true,
       weapon_critique: true, totalwar_doctrine: true, raider: true, conqueror: true,
       veil_rush: true, veil_abyss: true, veil_starve: true,
-      veil_nofaith: true, veil_turmoil: true, veil_cramped: true, veil_eternity_moment: true, veil_one_way: true, land_gold: true };
+      veil_nofaith: true, veil_turmoil: true, veil_cramped: true, veil_eternity_moment: true, veil_one_way: true, land_gold: true,
+      dark_famine: true, armada_flotilla: true, eternal_crisis: true };
     /* ⚠️ conqueror 是三档挑战，不入 singleTier，completed 走数值夹取（0/1/2/3）。 */
     var singleTierChallenges = { cold: true, small: true, drift_terra: true, waterpollution: true,
       anarchy: true, good_old_days: true, three_launch_sites: true, pacifist: true,
@@ -1076,9 +1095,12 @@
     for (var challengeId in challengeIds) {
       var completed = m.challenges.completed[challengeId];
       if (singleTierChallenges[challengeId]) m.challenges.completed[challengeId] = completed === true;
-      else if (challengeId === 'land_gold') {
-        var landGoldDone = Number(completed);
-        m.challenges.completed[challengeId] = isFinite(landGoldDone) ? Math.max(0, Math.floor(landGoldDone)) : 0;
+      /* ⚠️ 无限档（land_gold / eternal_crisis）：completed 是「已通关档数」，可 >3，
+       *   绝不能走下面的 min(3) 截断 —— 否则无尽天灾打到第 5 档，读档后被打回 3 档，
+       *   永久奖励倒退。2026-12-08 补 eternal_crisis 时一并确认。 */
+      else if (challengeId === 'land_gold' || challengeId === 'eternal_crisis') {
+        var infiniteDone = Number(completed);
+        m.challenges.completed[challengeId] = isFinite(infiniteDone) ? Math.max(0, Math.floor(infiniteDone)) : 0;
       } else m.challenges.completed[challengeId] = Math.max(0, Math.min(3, completed | 0));
     }
     if (!m.govPassiveCards || typeof m.govPassiveCards !== 'object' || Array.isArray(m.govPassiveCards)) m.govPassiveCards = {};

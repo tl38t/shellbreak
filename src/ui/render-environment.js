@@ -210,13 +210,24 @@
     var _bitRate = SB.CFG.SKYDRILL_DRILL * _mul;
     var _cutRate = SB.CFG.SKYDRILL_RATE * _mul;
     /* ⚠️ 2026-10-07 用户报「已启动还是没反应」：停摆文案原是「钻头见底，或剩流不足」二选一
-     *   的泛化句，玩家读不出自己卡在哪条。改为**带实测数字**的诊断：
-     *   hydroAlloc(s,1) 是纯函数（dt=1 ⇒ 各字段已是每秒口径），直接给出供/吃/剩三数，
+     *   的泛化句，玩家读不出自己卡在哪条。改为**带实测数字**的诊断：直接给出供/吃/剩三数，
      *   并按「哪条线缺」分流文案——缺钻头说钻头，缺剩流就报汽轮机供给与工坊吃量。
      * ⚠️ 剩流整数部分纳入签名：玩家升汽轮机时这行数字跟着刷新（每 +1/s 重写一次），
-     *    否则「补足了但文案还报旧数」又是一条面板撒谎。 */
-    var _HF = (SB.economy && SB.economy.hydroAlloc) ? SB.economy.hydroAlloc(s, 1) : null;
-    var _left = _HF ? Math.max(0, _HF.left) : 0;
+     *    否则「补足了但文案还报旧数」又是一条面板撒谎。
+     * ⚠️⚠️ 2026-12-07 修（玩家报「余流明明 20/秒，面板却印余流 0.0 且缺热液能」）：
+     *   这里原先用 `hydroAlloc(s, 1)` 重算一份「一秒窗口」的数字，而**停摆判定**读的是
+     *   实盘 tick（`s.skydrillStarved`，dt=0.1）—— 两个时钟。钻机取流门对浮点尾数敏感时
+     *   （28 − 8 = 19.9999999999999998 < 20），实盘每 tick 都判缺能、dt=1 的重算恰好通过，
+     *   于是面板把 `HF.left`（**全部分配之后**的余额：drill 那份在 dt=1 的重算里已扣走 = 0）
+     *   印成「可用余流 0.0/秒，不足所需 20/秒——供给 28.0/秒、工坊 8.0/秒」，自相矛盾。
+     *   现在统一读本 tick 的快照 `s._hydroFlow`（steelFlow 写入，与发射场满供门
+     *   economy-tick:322 同一口径），且「可用余流」取**工坊之后、钻机之前**的剩流
+     *   `supplyRate − shopRate` —— 与钻机取流门的输入 `left` 逐字同义，不再用全部分配后的 left。
+     *   快照尚未产生（首帧）时才回落到 pure 的 dt=1 重算。 */
+    var _HF = (s._hydroFlow && isFinite(s._hydroFlow.supplyRate))
+      ? s._hydroFlow
+      : ((SB.economy && SB.economy.hydroAlloc) ? SB.economy.hydroAlloc(s, 1) : null);
+    var _left = _HF ? Math.max(0, (Number(_HF.supplyRate) || 0) - (Number(_HF.shopRate) || 0)) : 0;
     /* 停摆子因（缺钻头 / 缺剩流）**读引擎的 skyStopWhy**，面板不再自算阈值：
      *   旧写法 `(s.res.resonantDrill||0) < SKYDRILL_DRILL` 是「每秒 0.1」的口径，
      *   而引擎那道门当时错写成「热液能 20×dt」⇒ 这个分支永不触发，徽标与文案
@@ -245,8 +256,14 @@
           }, '停摆：共振钻头不足（现存 {drillStock} 个，运行每秒消耗 {drillUseRate} 个）。请到工坊制作共振钻头补货；补足后会自动恢复，无需重启。');
         } else {
           var _tur = Math.max(0, (s.lvl.hydroturbine || 0) - (s.turbineStop || 0));
+          /* ⚠️ 2026-12-07：尾数 19.9999999999999998 直接 toFixed(1) 会印成「20.0」，
+           *   于是句子变成「余流 20.0/秒，不足所需的 20/秒」——又一句自相矛盾的诊断。
+           *   只在「四舍五入后看起来够、实际不够」这一种情况下改为向下取一位。 */
+          var _availTxt = _left.toFixed(1);
+          if (parseFloat(_availTxt) >= SB.CFG.SKYDRILL_HYDRO && _left < SB.CFG.SKYDRILL_HYDRO)
+            _availTxt = (Math.floor(_left * 10) / 10).toFixed(1);
           ds = tr('wonder.skydrill.status.hydro_shortage', {
-            availableHydro: _left.toFixed(1), requiredHydro: SB.CFG.SKYDRILL_HYDRO,
+            availableHydro: _availTxt, requiredHydro: SB.CFG.SKYDRILL_HYDRO,
             turbineCount: _tur, turbineSupply: _HF ? _HF.supplyRate.toFixed(1) : '?',
             workshopUse: _HF ? _HF.shopRate.toFixed(1) : '?', hydroPerLevel: 1
           }, '停摆：热液能余流 {availableHydro}/秒，不足所需的 {requiredHydro}/秒——汽轮机运行 {turbineCount} 座，供给 {turbineSupply}/秒；热液工坊消耗 {workshopUse}/秒。请升级汽轮机（每级 +{hydroPerLevel}/秒）或停用热液工坊；暖石断供时汽轮机也会停产。补足后自动恢复，无需重启。');

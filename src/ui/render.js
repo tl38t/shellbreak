@@ -34,6 +34,10 @@
   function englishLocale() {
     return !!(SB.i18n && SB.i18n.getLocale && SB.i18n.getLocale() === 'en-US');
   }
+  function translatedLocaleEnabled() {
+    return !!(SB.i18n && SB.i18n.isEnabled && SB.i18n.isEnabled() &&
+      SB.i18n.getLocale && SB.i18n.getLocale() !== 'zh-CN');
+  }
   var STAR_MAP_LOCALE_CACHE = Object.create(null);
   var STAR_MAP_EXTRA_LOCALE_KEYS = [
     'resource.hardened_coral.name', 'resource.hydrothermal_energy.name',
@@ -70,7 +74,10 @@
     var era = Math.floor(Number(s && s.era) || 1);
     era = Math.max(1, Math.min(maxEra, era));
     var value = String(era);
-    if (docRoot.dataset.era !== value) docRoot.dataset.era = value;
+    if (docRoot.dataset.era !== value) {
+      docRoot.dataset.era = value;
+      if (SB.ui.background) SB.ui.background.sync();
+    }
   }
 
   /* ── 主页面分区卡片：标题配色 + 可折叠（2026-09-30 用户：各个区域可折叠，参考文明6）──
@@ -230,12 +237,103 @@
   loadBuildingIconPreference();
 
 
+  // Material and base inventories have independent unlock orders.
+  var resourceGrids = new WeakMap();
+
+  function resourceCardMarkup(row) {
+    var data = row.raw == null ? '' : ' data-res="' + row.key + '" data-raw="' + row.raw + '"';
+    return '<div class="' + row.cls + '" data-res-detail="' + row.key + '">' +
+      '<img class="res-icon" src="assets/resource-icons/' + row.key + '.png?v=2" alt="" aria-hidden="true" width="48" height="48" decoding="async">' +
+      '<div class="res-content"><b' + data + '>' + row.amount + row.cap + '</b>' +
+      '<span class="res-details"><span class="res-label"><span class="res-name">' + row.name +
+      '</span></span>' + row.notes + '</span></div></div>';
+  }
+
+  // Only optional notes (cap, production rates and luxury tips) contain markup.
+  // Keep the existing elements and text nodes while their shape is the same.
+  function updateResourceNotes(parent, current, source) {
+    while (source) {
+      var next = current && current.nextSibling;
+      if (!current || current.nodeName !== source.nodeName) {
+        parent.insertBefore(source.cloneNode(true), current);
+        if (current) parent.removeChild(current);
+      } else if (source.nodeType === 3) {
+        if (current.data !== source.data) current.data = source.data;
+      } else {
+        if (current.className !== source.className) current.className = source.className;
+        var title = source.getAttribute('title');
+        if (current.getAttribute('title') !== title) {
+          if (title == null) current.removeAttribute('title');
+          else current.setAttribute('title', title);
+        }
+        updateResourceNotes(current, current.firstChild, source.firstChild);
+      }
+      current = next;
+      source = source.nextSibling;
+    }
+    while (current) {
+      var rest = current.nextSibling;
+      parent.removeChild(current);
+      current = rest;
+    }
+  }
+
+  function patchResourceCard(cell, row, template) {
+    var old = cell.last;
+    if (row.cls !== old.cls) cell.box.className = row.cls;
+    if (row.raw !== old.raw) cell.amount.setAttribute('data-raw', row.raw);
+    if (row.amount !== old.amount) cell.amount.firstChild.data = row.amount;
+    if (row.name !== old.name) cell.name.textContent = row.name;
+    if (row.cap !== old.cap) {
+      template.innerHTML = row.cap;
+      updateResourceNotes(cell.amount, cell.amount.firstChild.nextSibling, template.content.firstChild);
+    }
+    if (row.notes !== old.notes) {
+      template.innerHTML = row.notes;
+      updateResourceNotes(cell.details, cell.details.firstChild.nextSibling, template.content.firstChild);
+    }
+    cell.last = row;
+  }
+
+  function paintResourceGrid(host, rows) {
+    if (!host) return;
+    // String-only render hosts (including the simulations) use the same markup.
+    if (!host.ownerDocument || !host.insertBefore) {
+      host.innerHTML = rows.map(resourceCardMarkup).join('');
+      return;
+    }
+    var grid = resourceGrids.get(host);
+    if (!grid) {
+      grid = { cells: new Map(), template: host.ownerDocument.createElement('template') };
+      resourceGrids.set(host, grid);
+    }
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var cell = grid.cells.get(row.key);
+      if (!cell) {
+        grid.template.innerHTML = resourceCardMarkup(row);
+        var box = grid.template.content.firstElementChild;
+        cell = { box: box, amount: box.querySelector('b'), name: box.querySelector('.res-name'),
+          details: box.querySelector('.res-details'), last: row };
+        grid.cells.set(row.key, cell);
+      } else {
+        patchResourceCard(cell, row, grid.template);
+      }
+      if (host.children[i] !== cell.box) host.insertBefore(cell.box, host.children[i] || null);
+    }
+    while (host.children.length > rows.length) {
+      var unused = host.lastElementChild;
+      grid.cells.delete(unused.getAttribute('data-res-detail'));
+      host.removeChild(unused);
+    }
+  }
+
   function renderRes() {
     var s = res(), g = el('res');
     if (!s || !g) return;
     var need = SB.economy.foodUse(s);
     var rate = SB.economy.rates(s);   // 与 tick 同一套公式的净速率，见 economy.rates
-    var htmlBase = '', htmlCraft = '';
+    var baseRows = [], craftRows = [];
     for (var k in SB.RESS) {
       /* ⚠️ 2026-09-28 信仰面板 gate：信仰资源行只在《神学》完成后出现（用户规格
        *    「研究神学之后就开启信仰面板」）。神学前信仰恒为 0 也没地方显示，
@@ -333,13 +431,11 @@
       }
       /* 标签行顺序（2026-10-21 用户要求）：名称 → 产/耗 → 净值 → 全产加成。
        * 奢侈品行 hideRate=true ⇒ 不重复净值（净 = 产 − 耗，见上面 ③）。 */
-      var resourceIcon = '<img class="res-icon" src="assets/resource-icons/' + k + '.png?v=2" alt="" aria-hidden="true" width="48" height="48" decoding="async">';
       /* data-res-detail：整格可点 ⇒ 弹「存量/上限 + 净值 + 产出消耗分项」面板
        * （2026-10-29 用户：只给数值）。委托在 input.js，重画不丢监听。 */
-      var row = '<div class="' + cls + '" data-res-detail="' + k + '">' + resourceIcon + '<div class="res-content"><b data-res="' + k + '" data-raw="' + (+v).toFixed(2) + '">' +
-        SB.economy.fmtAmt(v) + capTxt + '</b><span class="res-details"><span class="res-label"><span class="res-name">' + rowName + '</span></span>' + luxTxt + (hideRate ? '' : rateTxt) +
-        faithBonusTxt + tipBtn + '</span></div></div>';
-      if (isCraft) htmlCraft += row; else htmlBase += row;
+      var row = { key: k, cls: cls, raw: (+v).toFixed(2), amount: SB.economy.fmtAmt(v),
+        cap: capTxt, name: rowName, notes: luxTxt + (hideRate ? '' : rateTxt) + faithBonusTxt + tipBtn };
+      if (isCraft) craftRows.push(row); else baseRows.push(row);
     }
     /* 军力储备存在 s.war.power，不在普通库存 s.res / RESS 中；职业解锁后单独加入资源栏。 */
     if (SB.war && SB.war.power && SB.war.rate && SB.folk && SB.folk.jobUnlocked(s, 'soldier')) {
@@ -353,18 +449,15 @@
       var powerName = SB.i18n && SB.i18n.resourceName
         ? SB.i18n.resourceName('militaryPower', tr('resource.military_power.name'))
         : tr('resource.military_power.name');
-      htmlBase += '<div class="res" data-res-detail="militaryPower"><img class="res-icon" src="assets/resource-icons/militaryPower.png?v=2" alt="" aria-hidden="true" width="48" height="48" decoding="async">' +
-        '<div class="res-content"><b>' + SB.economy.fmtAmt(power) + '</b><span class="res-details"><span class="res-label"><span class="res-name">' + htmlText(powerName) +
-        '</span></span>' + powerRateTxt + '</span></div></div>';
+      baseRows.push({ key: 'militaryPower', cls: 'res', raw: null, amount: SB.economy.fmtAmt(power),
+        cap: '', name: htmlText(powerName), notes: powerRateTxt });
     }
-    g.innerHTML = htmlBase;
+    paintResourceGrid(g, baseRows);
     /* 工艺资源独立分区：解锁前不显示（resUnlocked），且无任何可见项时整段隐藏。 */
     var gc = el('res-craft');
-    if (gc) {
-      gc.innerHTML = htmlCraft;
-      var wrap = el('res-craft-wrap');
-      if (wrap) wrap.hidden = (htmlCraft === '');
-    }
+    if (gc) paintResourceGrid(gc, craftRows);
+    var wrap = el('res-craft-wrap');
+    if (wrap) wrap.hidden = (craftRows.length === 0);
     /* ⚠️ 这行「洋流季：… ×N｜族民…｜峰值…｜饿死…」已经删掉（2026-09-26 用户要求），
      *   因为**每一格在别处都有归属**，堆在这里只是同一份信息出现两次：
      *     ① 季节 → 顶上「自然环境」卡里的海底火山那块（renderEnv），它连周期与
@@ -424,14 +517,14 @@
   };
   function rdRateLabel(label) {
     if (!label) return '';
-    if (!SB.i18n || !SB.i18n.getLocale || SB.i18n.getLocale() !== 'en-US') return label;
+    if (!translatedLocaleEnabled()) return label;
     if (!RES_DETAIL_RATE_LABEL_KEYS) {
       RES_DETAIL_RATE_LABEL_KEYS = Object.create(null);
       var dictionaries = root.ShellbreakLocales || {};
       var zh = dictionaries['zh-CN'] || {};
-      var en = dictionaries['en-US'] || {};
+      var localized = dictionaries[SB.i18n.getLocale()] || {};
       Object.keys(zh).forEach(function (key) {
-        if (key.indexOf('ui.economy.rate.source.') !== 0 || typeof en[key] !== 'string') return;
+        if (key.indexOf('ui.economy.rate.source.') !== 0 || typeof localized[key] !== 'string') return;
         var sourceLabel = zh[key];
         if (Object.prototype.hasOwnProperty.call(RES_DETAIL_RATE_LABEL_KEYS, sourceLabel) &&
             RES_DETAIL_RATE_LABEL_KEYS[sourceLabel] !== key) {
@@ -500,7 +593,7 @@
     } else {
       cap = SB.economy.capOf(s, k);
       v = s.res[k] || 0;
-      name = SB.i18n && SB.i18n.getLocale && SB.i18n.getLocale() === 'en-US' && SB.i18n.resourceName
+      name = translatedLocaleEnabled() && SB.i18n.resourceName
         ? SB.i18n.resourceName(k, SB.RESS[k].name)
         : SB.RESS[k].name;
     }
@@ -724,6 +817,22 @@
     var isReview = outcome.review === true;
     var titleKey = isReview ? 'ui.challenge.completion.review.title' : 'ui.challenge.completion.title';
     var copy = challengeOutcomeText(outcome);
+    /* 无限档挑战（无尽天灾）：通关弹窗里也直接给下一档出口 —— 它走 goal 型结算，
+     * 永远不进破壳结果面板，否则玩家得关掉弹窗、回挑战页再点一次「结算并挑战」。
+     * ⚠️ 回看演出（review:true）不给：那次不碰账本，按钮会把「看片」变成「换周期」。 */
+    var completeDef = SB.challenges && SB.challenges.byId ? SB.challenges.byId(outcome.id) : null;
+    var completeTier = Number(copy.tier);
+    if (!isFinite(completeTier)) completeTier = Number(outcome.tier) || 0;
+    var canNextTier = !isReview && !!completeDef && completeDef.infiniteTiers &&
+      !!SB.challenges.beginNext && !!SB.challenges.displayText;
+    var nextTierName = canNextTier ? SB.challenges.displayText(completeDef, 'tierLabel', completeTier + 1) : '';
+    var nextTierNote = canNextTier
+      ? '<p class="muted">' + escHtml(tr('ui.challenge.completion.next_tier_note', { tierName: nextTierName },
+        '「挑战下一档」会结算当前周期，并以' + nextTierName + '重新开始一个飞升周期。')) + '</p>'
+      : '';
+    var nextTierBtn = canNextTier
+      ? '<button class="btn" type="button" id="challengeNextTier">' + htmlText(tr('ui.challenge.action.next_tier', null, '挑战下一档')) + '</button>'
+      : '';
     var title = escHtml(tr(titleKey, { challengeName: copy.name || '' }, '★ {challengeName} · 挑战完成'));
     var goal = escHtml(copy.goalText || tr('ui.challenge.completion.status', null, '挑战完成'));
     box.innerHTML = '<div class="star-complete-panel challenge-complete-panel">' +
@@ -732,11 +841,20 @@
       (isReview
         ? '<p class="muted">' + escHtml(tr('ui.challenge.completion.review_note', null, '这是通关演出的回放，不影响任何进度与奖励。')) + '</p>'
         : '<p class="muted">' + escHtml(tr('ui.challenge.completion.reward_notice', { rewardDescription: copy.reward || '' }, '永久奖励已生效：{rewardDescription}。本局仍可继续发展。')) + '</p>') +
-      '<div class="break-controls"><button class="btn big" type="button" id="challengeCompleteClose">' + htmlText(tr('ui.action.keep_playing', null, '继续游玩')) + '</button></div>' +
+      nextTierNote +
+      '<div class="break-controls challenge-complete-actions">' +
+      nextTierBtn +
+      '<button class="btn big" type="button" id="challengeCompleteClose">' + htmlText(tr('ui.action.keep_playing', null, '继续游玩')) + '</button></div>' +
       '</div>';
     modal.classList.remove('hidden'); bodyModalClass(true);
     var btn = el('challengeCompleteClose');
     if (btn) btn.onclick = hideModal;
+    if (el('challengeNextTier')) el('challengeNextTier').onclick = function () {
+      /* beginNext 对飞升挑战转交 begin()，由 beginAscensionCycle 统一清周期账本；
+       * 返回 false（未通关/前置不足）就留在面板，不静默关窗。 */
+      if (!SB.challenges.beginNext(outcome.id)) return;
+      hideModal();
+    };
     return true;
   }
 
@@ -1508,7 +1626,7 @@
       { key: 'interstellar_manufacturing', icon: '⚒', accent: '#d9b878', ids: ['starRocketFuelRefine1', 'starRocketFuelRefine2', 'starRocketFuelRefine3', 'starRocketFuelRefine4', 'starRocketFuelRefinery', 'starTiplatePress1', 'starTiplatePress2', 'starTiplatePress3', 'starTiplatePress4', 'starTiplatePressLine', 'starSealbinAssembly1', 'starSealbinAssembly2', 'starSealbinAssembly3', 'starSealbinAssembly4', 'starSealbinAssemblyLine', 'starSolarRingResonance'] },
       { key: 'military', icon: '⚔', accent: '#e47c70', ids: ['starExoskeleton1', 'starExoskeleton2', 'starExoskeleton3', 'starExoskeleton4', 'starExoskeletonLine', 'starOrbitalBombardment1', 'starOrbitalBombardment2', 'starOrbitalBombardment3', 'starOrbitalBombardment4', 'starOrbitalBombardmentLine', 'starCloneOffensive1', 'starCloneOffensive2', 'starCloneOffensive3', 'starCloneOffensive4'] },
       { key: 'frontier', icon: '◎', accent: '#83d9ba', ids: ['starExplore1', 'starExplore2', 'starExplore3', 'starExploreScholar1', 'starExploreScholar2', 'starAlienOutput1', 'starAlienOutput2', 'starAlienOutput3', 'starAlienOutput4', 'starAlienOutputResonance', 'starTerraform1', 'starTerraform2'] },
-      { key: 'automation', icon: '◈', accent: '#dfb879', ids: ['earlyAutoBuildCore', 'earlyAutoBuildFood', 'earlyAutoBuildWorkshop', 'earlyAutoBuildTrade', 'earlyAutoBuildAcademy', 'earlyAutoBuildCivic', 'earlyAutoBuildFaith', 'earlyAutoBuildSpace'] },
+      { key: 'automation', icon: '◈', accent: '#dfb879', ids: ['starAutoTree', 'earlyAutoBuildCore', 'earlyAutoBuildFood', 'earlyAutoBuildWorkshop', 'earlyAutoBuildTrade', 'earlyAutoBuildAcademy', 'earlyAutoBuildCivic', 'earlyAutoBuildFaith', 'earlyAutoBuildSpace'] },
       { key: 'stardust', icon: '✧', accent: '#80d8ed', ids: ['starStardustReturn1', 'starStardustReturn2', 'starStardustReturn3', 'starStardustResonance'] }
     ];
     for (var treeIndex = 0; treeIndex < starTrees.length; treeIndex++) {
@@ -1556,7 +1674,9 @@
       '<h2>' + htmlText(tr('ui.render.pane_star_dome.treasures_of_the_stars', null, '星之至宝')) + '</h2><p>' + htmlText(tr('ui.render.pane_star_dome.unlock_nodes_along_each_star_path_to', null, '沿前置星脉逐层点亮，永久强化后续周目；根节点可独立投资。')) + '</p></div>' +
       '<div class="meta-tree-progress"><span>' + htmlText(tr('ui.prestige.tree.progress.activated_nodes', null, '已点亮节点')) + '</span><b>' + litStarNodes + '<i> / ' + totalStarNodes + '</i></b>' +
       '<div class="meta-tree-progress-track"><i style="width:' + (totalStarNodes ? litStarNodes / totalStarNodes * 100 : 0) + '%"></i></div>' +
-      '<small>' + htmlText(tr('ui.prestige.tree.total_upgrade_levels', { levelCount: starLevels }, '累计强化 {levelCount} 阶')) + '</small></div></section><div class="star-tree-grid">';
+      '<small>' + htmlText(tr('ui.prestige.tree.total_upgrade_levels', { levelCount: starLevels }, '累计强化 {levelCount} 阶')) + '</small></div>' +
+      (SB.ui.renderParts && SB.ui.renderParts.autoTreeMarkup ? SB.ui.renderParts.autoTreeMarkup('star') : '') +
+      '</section><div class="star-tree-grid">';
     function starPerkName(id) {
       for (var ni = 0; ni < SB.STAR_PERKS.length; ni++) if (SB.STAR_PERKS[ni].id === id) return localizedStarPerk(SB.STAR_PERKS[ni], 'name');
       return id;
@@ -3087,6 +3207,16 @@
       /* 标题行取「判定结果自带的」名称/档位，而不是当前 s.challenge ——
        * 复核老档时两者可能不是同一条（结果来自 s.challengeOutcome，挑战可能是后开的）。 */
       var cInfo = challengeOutcomeText(r.challengeClear || r.challengeFailure || { id: cd.id, tier: tier });
+      /* 无限档挑战（寸土寸金）：通关当下就能直接开下一档，不必关掉面板回挑战页手动点。
+       * 只加在「已通关」分支 —— 未通关/超时换档等于跳档，账本会写出 tier+1 却没有成绩。 */
+      var nextTierHTML = '', nextTierHint = '';
+      if (r.challengeClear && cd.infiniteTiers) {
+        var nextTierName = SB.challenges.displayText(cd, 'tierLabel', tier + 1);
+        nextTierHTML = '<button class="btn big" id="mNextTier">' +
+          htmlText(tr('ui.challenge.action.next_tier', {}, '挑战下一档')) + '</button>';
+        nextTierHint = '<div class="cc-hint">' + htmlText(tr('ui.challenge.action.next_tier_hint',
+          { tierName: nextTierName }, '「挑战下一档」会先结算本局（轮回点与星屑照常入账），再直接以' + nextTierName + '重开新局。')) + '</div>';
+      }
       ch = '<div class="bresult' + cls + '">' +
         '<div class="cc-head">' +
         '<span class="cc-icon">' + (cls === ' ok' ? '✓' : (cls === ' fail' ? '✕' : '?')) + '</span>' +
@@ -3094,9 +3224,11 @@
         '<span class="cc-badge">' + htmlText(badge) + '</span></div>' +
         '<div class="cc-reward">' + htmlText(body) + '</div>' +
         '<div class="cc-hint">' + htmlText(breakResultText('challenge_restrictions_are_still_active_choose_h', '挑战的限制仍然生效 —— 选一项继续：')) + '</div>' +
-        '<div class="cc-actions">' +
+        nextTierHint +
+        '<div class="cc-actions' + (nextTierHTML ? ' cc-actions-stacked' : '') + '">' +
+        nextTierHTML +
         '<button class="btn" id="mCycle">' + htmlText(acctLabel) + '</button>' +
-        '<button class="btn big" id="mRelease">' + htmlText(breakResultText('release_the_restrictions_and_enter_the_beyond', '解除限制，进入壳外时代')) + '</button>' +
+        '<button class="btn' + (nextTierHTML ? '' : ' big') + '" id="mRelease">' + htmlText(breakResultText('release_the_restrictions_and_enter_the_beyond', '解除限制，进入壳外时代')) + '</button>' +
         '</div></div>';
     }
     var tideLine = r.locked
@@ -3128,6 +3260,14 @@
       /* 一次性：release 置 challengeReleased=true，之后 active() 再也不返回本局挑战。 */
       if (SB.challenges && SB.challenges.release) SB.challenges.release(s);
       leave(true);
+    };
+    if (el('mNextTier')) el('mNextTier').onclick = function () {
+      /* 换局而不是解除：新局 startRun 会把 challengeReleased 重置回 false，
+       * 所以这里不写 release（那条日志说「本局按正常规则继续」，与事实相反）。 */
+      if (!SB.challenges || !SB.challenges.beginNext) return;
+      if (SB.challenges.beginNext(cd.id) === false) return;
+      /* 不追离线明细：本局已经换了，旧局的离线收益对新周目没有意义（与 mCycle 同口径）。 */
+      leave(false);
     };
     if (el('mCycle')) el('mCycle').onclick = function () {
       if (SB.game && SB.game.settleAndCycle) SB.game.settleAndCycle();

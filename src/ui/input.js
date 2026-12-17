@@ -975,6 +975,25 @@
       }
       return;
     }
+    /* 跨周目商店自动升级开关（2026-12-08）：买断已改成树 perk 节点，这里只有拨动开关。
+     * ⚠️ 开关内部是 .sw-track / .sw-knob 两层 span ⇒ 与自动研究同款，
+     *    必须从 e.target 往上 closest 回 [data-auto-tree]，直读 dataset 会点不动。 */
+    var autoTreeBtn = d.autoTree !== undefined
+      ? t
+      : (t.closest ? t.closest('[data-auto-tree]') : null);
+    if (autoTreeBtn && autoTreeBtn.dataset) {
+      var treeKind = autoTreeBtn.dataset.autoTree;
+      var treeState = SB.prestige.toggleAutoTree(treeKind);
+      if (treeState !== null) {
+        SB.game.markDirty(); SB.game.renderAll();
+        SB.game.log(tr('ui.log.auto_tree.toggled', {
+          treeName: tr(treeKind === 'tide' ? 'ui.prestige.tree.title' : 'ui.render.pane_star_dome.treasures_of_the_stars', null,
+            treeKind === 'tide' ? '潮汐之树' : '星之至宝'),
+          automationState: tr(treeState ? 'ui.state.enabled' : 'ui.state.disabled')
+        }, '{treeName}自动升级已{automationState}。'));
+      }
+      return;
+    }
     var autoLock = (t.closest && d.autoLocked === undefined)
       ? t.closest('[data-auto-locked]') : null;
     if (autoLock && autoLock.dataset && autoLock.dataset.autoLocked) {

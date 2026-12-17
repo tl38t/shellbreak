@@ -8,6 +8,7 @@ while redirecting optional later-era illustrations to a shared local SVG.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import shutil
@@ -38,6 +39,21 @@ PLACEHOLDER_SVG = """<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" heig
   <circle cx=\"43\" cy=\"43\" r=\"3\" fill=\"#d8b777\"/>
 </svg>\n"""
 
+INLINE_ART = {
+    "brand/logo-shell-sun.webp",
+    "ui-era/early.webp",
+    "achievements/achievement-earned-medal-v1-badge.webp",
+    "achievements/achv-first-rebirth-badge.webp",
+    "achievements/achv-shell-break-badge.webp",
+    "achievements/achv-cold-badge.webp",
+    "achievements/achv-small-badge.webp",
+    "achievements/achv-science-badge.webp",
+    "achievements/achv-religion-badge.webp",
+    "achievements/achv-tech-all-badge.webp",
+    "achievements/achv-civic-all-badge.webp",
+    "achievements/achv-star-complete-badge.webp",
+}
+
 
 def allowed_asset(rel: Path) -> bool:
     path = rel.as_posix()
@@ -49,16 +65,16 @@ def allowed_asset(rel: Path) -> bool:
     if path in {
         "brand/logo-shell-sun.webp",
         "ui-era/early.webp",
-        "achievements/achievement-earned-medal-v1.webp",
-        "achievements/achv-first-rebirth.webp",
-        "achievements/achv-shell-break.webp",
-        "achievements/achv-cold.webp",
-        "achievements/achv-small.webp",
-        "achievements/achv-science.webp",
-        "achievements/achv-religion.webp",
-        "achievements/achv-tech-all.webp",
-        "achievements/achv-civic-all.webp",
-        "achievements/achv-star-complete.webp",
+        "achievements/achievement-earned-medal-v1-badge.webp",
+        "achievements/achv-first-rebirth-badge.webp",
+        "achievements/achv-shell-break-badge.webp",
+        "achievements/achv-cold-badge.webp",
+        "achievements/achv-small-badge.webp",
+        "achievements/achv-science-badge.webp",
+        "achievements/achv-religion-badge.webp",
+        "achievements/achv-tech-all-badge.webp",
+        "achievements/achv-civic-all-badge.webp",
+        "achievements/achv-star-complete-badge.webp",
     }:
         return True
     if rel.parts[0] in {"resource-icons", "talent-icons", "company-icons"}:
@@ -99,7 +115,7 @@ def patch_dynamic_optional_art(path: Path, text: str) -> tuple[str, int]:
     return text, count
 
 
-def patch_references(package: Path, retained: set[str]) -> tuple[int, list[str]]:
+def patch_references(package: Path, retained: set[str], inline_art: dict[str, str]) -> tuple[int, list[str]]:
     rewritten = 0
     unresolved: list[str] = []
     text_files: Iterable[Path] = (
@@ -116,6 +132,9 @@ def patch_references(package: Path, retained: set[str]) -> tuple[int, list[str]]
             prefix = match.group("prefix")
             asset_path = match.group("path").replace("\\", "/")
             query = match.group("query") or ""
+            if asset_path.casefold() in inline_art:
+                rewritten += 1
+                return inline_art[asset_path.casefold()]
             if asset_path.casefold() in retained:
                 return match.group(0)
             rewritten += 1
@@ -225,11 +244,16 @@ def main() -> None:
     target_assets = PACKAGE / "assets"
     target_assets.mkdir(parents=True)
     retained: set[str] = set()
+    inline_art: dict[str, str] = {}
     for asset in source_assets.rglob("*"):
         if not asset.is_file():
             continue
         rel = asset.relative_to(source_assets)
         if not allowed_asset(rel):
+            continue
+        if rel.as_posix() in INLINE_ART:
+            encoded = base64.b64encode(asset.read_bytes()).decode("ascii")
+            inline_art[rel.as_posix()] = "data:image/webp;base64," + encoded
             continue
         destination = target_assets / rel
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -241,7 +265,7 @@ def main() -> None:
     retained.add("xhs-placeholder.svg")
 
     container_blockers = patch_container_blockers(PACKAGE)
-    rewritten, unresolved = patch_references(PACKAGE, retained)
+    rewritten, unresolved = patch_references(PACKAGE, retained, inline_art)
     file_count = sum(1 for p in PACKAGE.rglob("*") if p.is_file())
     asset_count = sum(1 for p in target_assets.rglob("*") if p.is_file())
     if ARCHIVE.exists():
@@ -263,6 +287,7 @@ def main() -> None:
         "assetCount": asset_count,
         "zipBytes": ARCHIVE.stat().st_size,
         "rewrittenAssetReferences": rewritten,
+        "inlinedArtFiles": len(inline_art),
         "unresolvedAssetReferences": unresolved,
         "containerBlockers": container_blockers,
         "zipEntryCount": archive_count,

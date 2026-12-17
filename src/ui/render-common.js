@@ -75,10 +75,8 @@
     }
     /* ⚠️ 措辞分方向：policy card「工业化配给」是 **−1**（压低），
      *   若统一写「抬高全产乘区档位」，玩家读到「−1 · 抬高」会以为抵消不了。 */
-    var locale = SB.i18n && SB.i18n.getLocale ? SB.i18n.getLocale() : 'zh-CN';
-    var direction = locale === 'en-US'
-      ? (v > 0 ? 'raises' : 'lowers')
-      : (v > 0 ? '抬高' : '压低');
+    var direction = tr(v > 0 ? 'ui.happiness.effect_direction.raise' : 'ui.happiness.effect_direction.lower',
+      null, v > 0 ? '抬高' : '压低');
     return '<i class="cap">' + tr('ui.happiness.bonus_offset', {
       happinessOffset: (v > 0 ? '+' : '') + (+v.toFixed(2)),
       effectDirection: direction

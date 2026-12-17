@@ -66,6 +66,10 @@ import { run as runHeritageClearNodes } from './e2e-suites/heritage-clearnodes.m
 import { run as runCrisisLegacy } from './e2e-suites/crisis-legacy.mjs';
 /* 2026-12-03：传承重抽次数（看广告 +3 / 星屑节点发新榜 +1 / 飞升清账）。共享 SB + finally 还原。 */
 import { run as runHeritageReroll } from './e2e-suites/heritage-reroll.mjs';
+/* 2026-12-04：戴森竣工后「探针仍可发 / 帆与节点仍停」。只用自己的 freshRun 夹具，不碰共享局。 */
+import { run as runDysonProbe } from './e2e-suites/dyson-probe.mjs';
+/* 2026-12-04：太阳星环暗物质档（跟随等级 / dt 无关 / θ 行报扣料 / 恒星冶炼可见）。 */
+import { run as runDarkmatterRing } from './e2e-suites/darkmatter-ring.mjs';
 
 const errors = [];
 const checks = [];
@@ -906,19 +910,33 @@ console.log('\n=== 开局解锁链 ===');
     s.techs.lighting = true;                   // 压舱仓的科技门（不装它整行不渲染）
     SB.game.markDirty(); SB.ui.render.renderPanes();
     const pv = g('pane-village-body');
-    /* 2026-11-16：成本项现在逐项包了 `<span data-live-cost>`（让「已有」数字原地回填，
-     * 不再每 2 秒把整个巢穴页拆了重建），所以比对前先剥标签看文本 —— 断言语义不变：
-     * 按钮上必须摊开「升级 藻食 100/21.1」这样的成本，一个不少；同时锁住标记本身没被优化掉。 */
-    const pvText = pv.replace(/<[^>]*>/g, '');
+    /* 2026-11-16：成本项逐项包 `<span data-live-cost>`，让「已有」数字原地回填。
+     * ⚠️ 2026-12-06：按钮 label 改成 CSS Grid 两列 —— 动作词独占
+     *    `<span class="bld-action-word">`，成本列另起。剥标签后是「升级藻食 100/21.1」
+     *    （动作词与成本之间**没有空格**），旧断言 `'升级 ' + ck` 整串匹配会假红。
+     *    改为按按钮取片段，分别断言「动作词 span + 成本串 + live 标记」，语义不变。 */
+    const btnHtml = (id) => {
+      const m = pv.match(new RegExp('<button[^>]*data-afford-buy="' + id + '"[^>]*>([\\s\\S]*?)<\\/button>'));
+      return m ? m[1] : '';
+    };
+    const btnTxt = (html) => html.replace(/<[^>]*>/g, '');
+    const hasWord = (html, word) => html.indexOf('<span class="bld-action-word">' + word + '</span>') !== -1;
     const ck = SB.economy.costOwnedTxt(s, SB.economy.costOf(s, 'kelp'));
     const cb = SB.economy.costOwnedTxt(s, SB.economy.costOf(s, 'ballast'));
+    const kelpBtn = btnHtml('kelp'), ballastBtn = btnHtml('ballast');
     check('建筑按钮摊开成本并带「已拥有/需要」（够钱时也写着，形如「升级 藻食 100…/21.1」）',
-      pvText.indexOf('升级 ' + ck) !== -1 && pvText.indexOf('建造 ' + cb) !== -1 &&
+      hasWord(kelpBtn, '升级') && btnTxt(kelpBtn).indexOf(ck) !== -1 && kelpBtn.indexOf('data-live-cost=') !== -1 &&
+      hasWord(ballastBtn, '建造') && btnTxt(ballastBtn).indexOf(cb) !== -1 && ballastBtn.indexOf('data-live-cost=') !== -1 &&
       pv.indexOf('data-live-cost=') !== -1,
-      '升级文案「升级 ' + ck + '」 / 建造文案「建造 ' + cb + '」 / live 标记=' +
-      (pv.indexOf('data-live-cost=') !== -1));
+      '升级片段「' + btnTxt(kelpBtn) + '」 / 建造片段「' + btnTxt(ballastBtn) + '」');
+    /* 反向对照仍要能抓「光秃秃的建造/升级」：动作词 span 之外若一个字都没有，就是成本被藏了。
+     * 不能再用 `>(建造|升级)<` —— 新结构里动作词本来就被自己的 span 包着，必然命中。 */
+    const bareBuy = [...pv.matchAll(/<button[^>]*data-build="[^"]*"[^>]*>([\s\S]*?)<\/button>/g)].filter(function (m) {
+      const w = m[1].match(/<span class="bld-action-word">(建造|升级)<\/span>/);
+      return !!w && m[1].replace(w[0], '').replace(/<[^>]*>/g, '').trim() === '';
+    });
     check('反向对照：没有「光秃秃的建造/升级」按钮（把成本去掉这条就该红）',
-      !/>(建造|升级)</.test(pv), '');
+      bareBuy.length === 0, '光秃秃按钮=' + bareBuy.length);
 
     /* NaN 回归：已有值坏掉时只能回落为 0；NaN 产出也不能再次写回资源池。
      * 成本分母仍由 costOf 正常计算，这正是用户截图里「NaN/5,507.2」的形状。 */
@@ -2261,6 +2279,11 @@ runCivics({ SB, check, noop, doc, g, fs, path, ROOT });
  *    （图标与五档背景图是「数据落了没人读」最容易漏的一环 —— 路径写错只表现为空图，不报错）。 */
 runEra10Content({ SB, check, noop, fs, path, ROOT });
 runEra10Civics({ SB, check, noop });
+/* 竣工停机门的第五处（hydroAlloc europaL）漏了探针例外，2026-12-04 玩家实测「探针永远不出」。
+ * 紧跟 era10-content 跑（同一族内容），只读自己的 freshRun 夹具。 */
+runDysonProbe({ SB, check, noop, ROOT });
+/* 同一天的第二批反馈（暗物质「升了级不生效、面板不说 θ 在掉」）：星环暗物质档的口径锁。 */
+runDarkmatterRing({ SB, check, noop, ROOT });
 
 /* 破冰面板 —— **前提：这一局真的破了冰**。
  * ⚠️ 2026-09-28 入口条件改了，原写法有两个洞：

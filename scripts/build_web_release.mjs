@@ -50,7 +50,7 @@ function versioned(buildRoot, rel) {
   return rel + '?v=' + hashFile(path.join(buildRoot, rel));
 }
 
-function copyAssets(srcDir, dstDir) {
+function copyAssets(srcDir, dstDir, sourceArt) {
   let files = 0;
   let bytes = 0;
 
@@ -59,7 +59,7 @@ function copyAssets(srcDir, dstDir) {
     for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
       const source = path.join(src, entry.name);
       const rel = path.relative(ROOT, source).replace(/\\/g, '/');
-      if (ASSET_EXCLUDES.some(exclude => exclude(rel))) continue;
+      if (sourceArt.has(rel) || ASSET_EXCLUDES.some(exclude => exclude(rel))) continue;
       if (entry.isSymbolicLink()) continue;
       const target = path.join(dst, entry.name);
       if (entry.isDirectory()) {
@@ -153,7 +153,16 @@ async function build(buildRoot) {
   }
 
   fs.copyFileSync(STAR_MAP_PATH, path.join(buildRoot, 'src', 'ui', 'star-map-frame.html'));
-  const assetStats = copyAssets(ASSETS_PATH, path.join(buildRoot, 'assets'));
+  // Platform uploads retain their full-size PNGs in the repository. Ship the in-game badge
+  // whenever no other runtime reference needs the original.
+  const sourceArt = new Set();
+  const releaseText = combinedJs + indexHtml + fs.readFileSync(cssOut, 'utf8');
+  for (const [badge] of combinedJs.matchAll(/assets\/(?:achievements|challenges)\/[\w-]+-badge\.webp/g)) {
+    if (!fs.existsSync(path.join(ROOT, badge))) throw new Error('Missing badge: ' + badge);
+    const original = badge.replace(/-badge\.webp$/, '.png');
+    if (!releaseText.includes(original)) sourceArt.add(original);
+  }
+  const assetStats = copyAssets(ASSETS_PATH, path.join(buildRoot, 'assets'), sourceArt);
 
   let outputHtml = replaceLocaleLoader(indexHtml, buildRoot);
   const cssRef = /href="css\/main\.css(?:\?v=[^"]*)?"/g;

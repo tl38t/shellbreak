@@ -17,6 +17,10 @@
     return !!(SB.i18n && SB.i18n.isEnabled && SB.i18n.isEnabled() &&
       SB.i18n.getLocale && SB.i18n.getLocale() === 'en-US');
   }
+  function translatedLocaleEnabled() {
+    return !!(SB.i18n && SB.i18n.isEnabled && SB.i18n.isEnabled() &&
+      SB.i18n.getLocale && SB.i18n.getLocale() !== 'zh-CN');
+  }
   function tr(key, params, fallback) {
     var value = localizedRuntimeEnabled() && SB.i18n.t
       ? SB.i18n.t(key, params) : '';
@@ -431,13 +435,12 @@
    *   时才画。否则会画出一条指向空气、而空气过一会儿又变成别的节点的线。
    * ⚠️ 节点宽度/高度走内联 style 而不是写死在 CSS 里：尺寸是几何的一部分，
    *   它和 PITCH 必须一起改，分开写在两个文件里迟早对不上。 */
-  function techTree(s, selectedEra) {
+  function techTree(s) {
     if (!SB.tech || !SB.tech.layout) return '<div class="note">' +
       tr('research.tree.geometry_not_loaded', null, '科技树几何尚未加载。') + '</div>';
     var desktop = !!(SB.tech.isDesktopTreeViewport && SB.tech.isDesktopTreeViewport());
     var L = SB.tech.layout(desktop), G = L.geo, CP = L.pitch.col;
-    var era = s.era || 1, E = SB.ERAS || [], T = SB.TECHS || [], i, b;
-    selectedEra = selectedEra >= 1 && selectedEra <= E.length ? selectedEra : era;
+    var era = s.era || 1, T = SB.TECHS || [], i, b;
 
     var h = '<div class="techscroll tree-tech" id="techScroll"><div class="techcanvas"' +
       ' style="width:' + L.w + 'px;height:' + L.h + 'px">';
@@ -454,17 +457,11 @@
       var nextBlock = L.blocks[b + 1];
       var artRight = nextBlock ? G.PADX + nextBlock.offset : L.w;
       var artW = Math.max(0, artRight - artX + (nextBlock ? 1 : 0));
-      var flavorText = '';
+      var flavorText = blk.era === era ? '<span class="tnflavor">' + er.desc + '</span>' : '';
       h += '<div class="tech-era-art era-art-' + blk.era + '" aria-hidden="true" style="left:' + artX + 'px;top:0;width:' + artW +
         'px;height:' + L.h + 'px"></div>';
-      if (blk.era === selectedEra && selectedEra <= era) {
-        /* 2026-11-16 用户拍板：横幅念**选中纪元自己**的描述，不再提前念下一纪元。
-         * 以前 `selectedEra === era ? eraOf(selectedEra+1) : er` 会让选当前纪元时
-         * 看到下一个纪元的句子——改文案时会以为写错地方。 */
-        flavorText = '<span class="tnflavor">' + er.desc + '</span>';
-      }
       h += '<div class="tnband' + (blk.era === era ? ' on' : '') +
-        '" style="left:' + bx + 'px;width:' + bw + 'px;color:' +
+        '" data-tech-era-band="' + blk.era + '" style="left:' + bx + 'px;width:' + bw + 'px;color:' +
         (blk.era < era ? '#5b6b80' : er.color) + '">' +
         '<span class="tn-title"><span class="tng">' + (er.glyph || '') + '</span><span class="tn-name">' + er.name + '</span></span>' +
         flavorText +
@@ -475,10 +472,8 @@
     h += '<svg class="techlines" width="' + L.w + '" height="' + L.h + '">' ;
     for (i = 0; i < L.edges.length; i++) {
       var e = L.edges[i], a = e.from, c = e.to;
-      var ta = byIdOf(T, a), tc = byIdOf(T, c);
-      if (!ta || !tc) continue;
-      var va = visOf(s, ta, era), vb = visOf(s, tc, era);
-      if (!va || !vb) continue;
+      var from = L.cells[a], to = L.cells[c];
+      if (!from || !to || !(from.era <= era && to.era <= era)) continue;
       var cls = 'tel' + (s.techs[a] && s.techs[c] ? ' done' :
         (s.techs[a] ? ' open' : ''));
       h += '<path class="' + cls + '" d="' + e.d + '"></path>';
@@ -495,11 +490,6 @@
 
     h += '</div></div>';
     return h;
-  }
-
-  function byIdOf(T, id) {
-    for (var i = 0; i < T.length; i++) if (T[i].id === id) return T[i];
-    return null;
   }
 
   /* 科技 / 市政树卡用实体图标预览建筑 / 奇观解锁，不重复效果长文。
@@ -801,6 +791,8 @@
     }, (lit || isAscendCard ? localizedName : '未揭露的科技') + '，' + ariaStatus + '，打开详情');
     var unlockDescriptionAttr = unlockPreview.describedBy
       ? ' aria-describedby="' + unlockPreview.describedBy + '"' : '';
+    /* 卡片已由布局固定尺寸，离屏时可延后排版内容。卷帘还要主动读取画布几何。 */
+    var cardVisibility = isAscendCard ? '' : ';content-visibility:auto';
     var h = '<button type="button" class="' + cls + '" id="techrow-' + t.id + '"' +
       ' data-node="' + t.id + '" data-x="' + cell.x + '" data-y="' + cell.y + '"' +
       ' data-layer="' + cell.layer + '"' +
@@ -808,7 +800,7 @@
       ' data-lit="' + (lit ? 1 : 0) + '"' +
       ' data-tree-node="1" data-tree-type="tech" data-tree-id="' + t.id + '"' +
       ' aria-label="' + nodeAriaLabel + '"' + unlockDescriptionAttr +
-      ' style="left:' + cell.x + 'px;top:' + cell.y + 'px;width:' + w + 'px;height:' + hh + 'px">';
+      ' style="left:' + cell.x + 'px;top:' + cell.y + 'px;width:' + w + 'px;height:' + hh + 'px' + cardVisibility + '">';
     var iconHTML = SB.ui.renderCommon.treeIconHTML(t, lit || isAscendCard, 'tree-node-icon branch-' + (t.branch || 'know'));
     var nodeTitle = lit || isAscendCard ? localizedName : tr('tree.detail.unrevealed.title', { nodeType: tr('tree.node_type.technology', null, '科技') }, '未揭露的科技');
     /* 活数值标记：只有「会持续增长的计数器」才打，rate 等事件型条件保持原样进指纹。 */
@@ -896,13 +888,12 @@
     return sel < era ? '#5b6b80' : eraOf(sel).color;
   }
 
-  function eraNav(s, era, sel) {
+  function eraNav(s, era) {
     var E = SB.ERAS || [], h = '<div class="eranav" id="eraNav">', e;
     for (e = 1; e <= E.length; e++) {
       var er = eraOf(e), st = eraStats(s, e), col = eraColor(era, e);
       var label = eraState(era, e);
-      h += '<button type="button" class="erabtn' + (e === sel ? ' on' : '') +
-        (e === era ? ' cur' : '') + '" data-era="' + e + '"' +
+      h += '<button type="button" class="erabtn' + (e === era ? ' on cur' : '') + '" data-era="' + e + '"' +
         ' title="' + er.name + '「' + er.motto + '」· ' + label + ' ' +
         st.learned + '/' + st.total + ' · ' + tr(e <= era ? 'research.era.nav.jump_hint' : 'research.era.state.not_reached', null, e <= era ? '点它跳到这一纪元' : '尚未抵达') + '">' +
         '<span class="g" style="color:' + col + '">' + (er.glyph || '') + '</span>' +
@@ -914,6 +905,30 @@
     h += '</div><div class="note">' + tr('research.tree.scroll.instructions', null,
       '这张长卷按列推进：同一个纪元的每一项占一列，列号越往右越深，前置到本项之间画连线。图比这一屏宽，按住拖动（鼠标）或横向滑动（手指）看后面的纪元，也可以点上面的纪元按钮直接跳过去。') + '</div>';
     return h;
+  }
+
+  /* 纪元按钮高亮和横幅说明只取决于视图选择，由回填移动到选中纪元。
+   * 整卷的 HTML 依旧反映游戏状态，单纯导航时它的指纹可以保持一致。 */
+  function paintTechEraSelection(s, doc) {
+    var pane = doc.getElementById('pane-tech');
+    if (!pane || !pane.querySelector || !pane.classList || pane.classList.contains('hidden')) return;
+    var next = pane.querySelector('#eraNav .erabtn[data-era="' + techViewEra + '"]');
+    var previous = pane.querySelector('#eraNav .erabtn.on');
+    if (!next || next === previous) return;
+    if (previous) previous.classList.remove('on');
+    next.classList.add('on');
+
+    var oldFlavor = pane.querySelector('#techScroll .tnflavor');
+    var band = techViewEra <= (s.era || 1)
+      ? pane.querySelector('#techScroll [data-tech-era-band="' + techViewEra + '"]') : null;
+    if (!band) {
+      if (oldFlavor) oldFlavor.remove();
+      return;
+    }
+    var flavor = oldFlavor || doc.createElement('span');
+    flavor.className = 'tnflavor';
+    flavor.textContent = eraOf(techViewEra).desc;
+    band.insertBefore(flavor, band.querySelector('.tnc'));
   }
 
 
@@ -996,14 +1011,12 @@
     var s = res();
     /* 门与 tab 的灰读同一份派生值（SB.tech.panelOpen），不在这里另算一次。 */
     if (SB.tech && SB.tech.panelOpen && !SB.tech.panelOpen(s)) return paneTechLocked();
-    var era = s.era || 1, E = SB.ERAS || [];
-    /* 归一化后写回模块状态：按钮、详情卡、techGoEra 三处读的必须是同一个值。
-     * （techViewEra 存 0 = 跟随当前纪元，这里把它翻译成具体的 era。） */
-    var sel = (techViewEra >= 1 && techViewEra <= E.length) ? techViewEra : era;
-    techViewEra = sel;
+    var era = s.era || 1;
+    /* techViewEra 存 0 时，首次打开默认选当前纪元。 */
+    if (!(techViewEra >= 1 && techViewEra <= (SB.ERAS || []).length)) techViewEra = era;
 
-    var h = autoResearchSwitch('tech') + eraNav(s, era, sel);
-    h += techTree(s, sel);
+    var h = autoResearchSwitch('tech') + eraNav(s, era);
+    h += techTree(s);
     h += '<div class="note">' + tr('research.technology.explanation.note', null,
       '尤里卡只「揭示」节点本身，不折算研究进度（设计已定）。研究是即时扣费：科技够了点一下就掌握，没有队列。') + '</div>';
     return h;
@@ -1067,7 +1080,7 @@
     var scribeName = SB.folk.jobName(s, 'scribe');
     return '<div class="secttl">' + tr('ui.research.type.civics', null, '市政') + '</div>' +
       '<div class="row"><div class="nm">' + tr('civic.page.locked.title', null, '市政页未开启') + '</div>' +
-      '<div class="ds">' + (SB.i18n && SB.i18n.getLocale && SB.i18n.getLocale() === 'en-US'
+      '<div class="ds">' + (translatedLocaleEnabled()
         ? tr('civic.panel.council_hall.prerequisite', null, why || '') : (why || '')) + '</div></div>' +
       '<div class="note">' + tr('civic.pane.unlock_hint', { scribeJob: tr('job.name.scribe', null, scribeName) },
         '议事厅由「石工」解锁，它同时是' + scribeName + '这个职业的来源——建起来之后这里会给出：政体、政策卡槽，以及三条市政。') + '</div>';
@@ -1183,10 +1196,15 @@
       if (!(g.slots[k] > 0)) continue;
       out.push(englishLocale()
         ? g.slots[k] + ' ' + slotTypeLabel(k) + ' ' + (g.slots[k] === 1 ? 'slot' : 'slots')
-        : g.slots[k] + ' ' + SB.civic.slotTypeName(k));
+        : g.slots[k] + ' ' + slotName(k));
       n += g.slots[k];
     }
-    if (hasAnarchyBonusSlot()) { out.push(englishLocale() ? '1 Universal slot' : '1 万能槽（安那其主义奖励）'); n++; }
+    if (hasAnarchyBonusSlot()) {
+      var universalSlot = '1 ' + slotName('wild');
+      out.push(englishLocale() ? universalSlot
+        : tr('civic.government.anarchy_bonus_slot.note', { slotCountLabel: universalSlot }, '（另有' + universalSlot + '，来自安那其主义奖励）'));
+      n++;
+    }
     if (!n) return tr('civic.policy.slots.none', null, '不提供政策卡槽');
     return out.join(englishLocale() ? ' + ' : ' ＋ ');
   }
@@ -1214,9 +1232,8 @@
     var C = SB.civic, list = C.slotList(s), i;
     var armedCard = SB.ui.render.armedCard();
     var emptyCount = emptyCivicSlotCount(s, C, list);
-    var emptySlotText = englishLocale()
-      ? tr('civic.policy.slot.empty', null, '空槽') + ': ' + emptyCount
-      : '空槽 ' + emptyCount;
+    var emptySlotLabel = tr('civic.policy.slot.empty', null, '空槽');
+    var emptySlotText = englishLocale() ? emptySlotLabel + ': ' + emptyCount : emptySlotLabel + ' ' + emptyCount;
     var h = '<div class="secttl civic-policy-heading">' + tr('civic.policy.slots.heading', null, '政策卡槽') + ' <span class="tag">' + list.length + '</span>' +
       (emptyCount > 0 ? '<span class="civic-slot-warning"><i aria-hidden="true"></i>' + emptySlotText + '</span>' : '') + '</div>';
     if (!list.length) {
@@ -1731,6 +1748,7 @@
     if (!s) return;
     var doc = (typeof document !== 'undefined') ? document : null;
     if (!doc || typeof doc.querySelectorAll !== 'function') return;
+    paintTechEraSelection(s, doc);
     paintAscendCurtains(s);
     var els;
     try { els = doc.querySelectorAll('[data-live-cond],[data-live-pct],[data-live-num],[data-live-sci]'); }

@@ -69,8 +69,9 @@ export function run({ SB, check }) {
     const pv0 = SB.prestige.veilPreview(sNo);
     check('首次掀幕也能拿到预览（此前 veilPreview 返回 null ⇒ 整条路走不通）',
       !!pv0 && pv0.hasLedger === false && pv0.nextPath === 'si', pv0 ? 'nextPath=' + pv0.nextPath : 'null');
-    check('预览给出「玩家可选池」selectable：硅基与生命织章均可选择',
-      !!pv0 && pv0.selectable && pv0.selectable.join() === 'si,gn', pv0 ? 'selectable=' + (pv0.selectable || []).join() : 'null');
+    /* 2026-12-10 虚境升华开闸 ⇒ 首次掀幕三条路径全在可选池里（顺序 = OPENABLE_IDS）。 */
+    check('预览给出「玩家可选池」selectable：三条飞升路径都可选择（si / vo / gn）',
+      !!pv0 && pv0.selectable && pv0.selectable.join() === 'si,vo,gn', pv0 ? 'selectable=' + (pv0.selectable || []).join() : 'null');
 
     /* ---------------- ③ 门槛：周期星屑 < 1000 ⇒ 拒绝且不改任何状态 ---------------- */
     const sLow = SB.state.freshRun(false);
@@ -91,8 +92,10 @@ export function run({ SB, check }) {
     sBad.civics.theology = false;
     M.stardustEarned = 1500; M.stardust = 1500;   // 达标，排除「因门槛被拒」的混淆
     let badErr = null;
-    try { SB.prestige.doVeil(sBad, () => {}, 'vo'); } catch (e) { badErr = e; }  // vo 未实装
-    check('选未实装路径（vo）⇒ 抛错、账本仍未建（自选校验先于算账，原子性）',
+    /* ⚠️ 2026-12-10：'vo' 已开闸，非法 id 的样本改用根本不存在的 'zz'
+     * （此前这里拿 vo 当「未实装」样本，开闸后它合法了，留着就是假绿）。 */
+    try { SB.prestige.doVeil(sBad, () => {}, 'zz'); } catch (e) { badErr = e; }
+    check('选不存在的路径 id（zz）⇒ 抛错、账本仍未建（自选校验先于算账，原子性）',
       !!badErr && M.veil === null, badErr ? badErr.message : '没有抛错');
     M.stardustEarned = 600; M.stardust = 600;     // 还原，继续下面的门槛测试
 
@@ -143,7 +146,7 @@ export function run({ SB, check }) {
     check('新局 got.stardust 也走新口径（=0），不会开局白送尤里卡',
       SB.game.run().got.stardust === 0, 'got.stardust=' + SB.game.run().got.stardust);
 
-    /* ---------------- ⑥ 自选解锁：si / gn 可选，已开启路径会退出可选池 ----------------
+    /* ---------------- ⑥ 自选解锁：三条路径可选，已开启路径会退出可选池 ----------------
      * 玩家未选择时仍可照常掀幕、获得飞升点；可选路径保持可选，不会被默认开启。 */
     const prime = () => {
       const s = SB.game.run();
@@ -153,8 +156,8 @@ export function run({ SB, check }) {
       M.veil.cycleTide = 0;
     };
     const pv2 = (prime(), SB.prestige.veilPreview(SB.game.run()));
-    check('第 2 次掀幕前仅生命织章仍可选（si 已开，vo 仍为预览）',
-      !!pv2 && pv2.selectable.join() === 'gn', pv2 ? 'selectable=' + pv2.selectable.join() : 'null');
+    check('第 2 次掀幕前可选池为 vo + gn（si 已开；虚境升华 2026-12-10 已开闸）',
+      !!pv2 && pv2.selectable.join() === 'vo,gn', pv2 ? 'selectable=' + pv2.selectable.join() : 'null');
     prime(); const r2 = SB.prestige.doVeil(SB.game.run(), () => {});
     check('第 2 重帷幕：没选路径 ⇒ 不开新路径（opened 仍 si），但 count 照涨到 2 且给出点数',
       r2.opened.join() === 'si' && r2.newPath === null && r2.count === 2 && r2.points > 0,
@@ -163,9 +166,13 @@ export function run({ SB, check }) {
     check('第 3 重帷幕：选择 gn 后生命织章开启并写入路径账本',
       r3.count === 3 && r3.opened.join() === 'si,gn' && r3.newPath === 'gn',
       'count=' + r3.count + ' opened=' + r3.opened.join() + ' newPath=' + r3.newPath);
-    prime(); const r4 = SB.prestige.doVeil(SB.game.run(), () => {});
-    check('第 4 次无可选路径（si / gn 均已开），只涨 count、不重复解锁',
-      r4.opened.join() === 'si,gn' && r4.count === 4, 'opened=' + r4.opened.join() + ' count=' + r4.count);
+    prime(); const r4 = SB.prestige.doVeil(SB.game.run(), () => {}, 'vo');
+    check('第 4 重帷幕：选择 vo ⇒ 三条路径全开（虚境升华 2026-12-10 开闸）',
+      r4.count === 4 && r4.opened.join() === 'si,gn,vo' && r4.newPath === 'vo',
+      'count=' + r4.count + ' opened=' + r4.opened.join() + ' newPath=' + r4.newPath);
+    prime(); const r5 = SB.prestige.doVeil(SB.game.run(), () => {});
+    check('第 5 次无可选路径（si / gn / vo 均已开），只涨 count、不重复解锁',
+      r5.opened.join() === 'si,gn,vo' && r5.count === 5, 'opened=' + r5.opened.join() + ' count=' + r5.count);
 
     /* 重复选已开启的 si ⇒ 必须抛错、账本一字不动（校验在算账前，原子性）。
      * 另造一个达标局，避免复用被上面掀幕 startRun 换掉的本局。 */
@@ -288,6 +295,50 @@ export function run({ SB, check }) {
         && !!(M.govEverAdopted && M.govEverAdopted.tribe === true),
       'passive=' + JSON.stringify(M.govPassiveCards) + ' ever=' + JSON.stringify(M.govEverAdopted));
 
+    /* ---------------- ⑦.7 虚境升华开闸（2026-12-10 用户拍板） ----------------
+     * 这批最容易「看着能点、其实零收益」：VOID_PLAYABLE 一处为 false，
+     * domainLv / wonderOwned / recordWonderBuild 三个读点就同时恒返回 0 / false，
+     * 面板照样画五个领域与三座奇观，可所有赐福都不进结算。这里钉三件事：
+     *   ① 开关真打开：领域等级读得到 meta，赐福真进生产乘区；
+     *   ② 煌皇奇观仍受领域等级门（不足要给出理由，不是凭空放行）；
+     *   ③ 记录进 meta 账本后才提供独立乘区（跨轮回所有权归 voidFx，不进 s.wonders）。 */
+    const voidSnap = JSON.parse(JSON.stringify(M.veil));
+    try {
+      check('虚境升华已开闸（voidFx.playable() === true）',
+        !!(SB.voidFx && SB.voidFx.playable && SB.voidFx.playable()),
+        'playable=' + !!(SB.voidFx && SB.voidFx.playable && SB.voidFx.playable()));
+
+      M.veil.paths.void.domains.wither = 2;
+      check('领域等级从 meta 读得回来（枯荣 Lv2 ⇒ domainLv=2）',
+        SB.voidFx.domainLv('wither') === 2, 'domainLv=' + SB.voidFx.domainLv('wither'));
+      check('枯荣赐福进生产乘区（Lv2 ⇒ 轮回点 ×1.5、起步 5 星屑）',
+        near(SB.voidFx.tideYieldMul(), 1.5) && SB.voidFx.startStardust() === 5,
+        'mul=' + SB.voidFx.tideYieldMul() + ' startStar=' + SB.voidFx.startStardust());
+      M.veil.paths.void.domains.wither = 0;
+      check('未点亮领域回到恒等 1（缺字段只许退化成 1，不许变 NaN）',
+        SB.voidFx.tideYieldMul() === 1 && SB.voidFx.domainLv('wither') === 0,
+        'mul=' + SB.voidFx.tideYieldMul() + ' domainLv=' + SB.voidFx.domainLv('wither'));
+
+      const sVoid = SB.state.freshRun(false);
+      sVoid.res.thinafilm = 5000;
+      M.veil.paths.void.domains.emperor = 2;
+      const blockedVoid = SB.workshop.wonderBlocked(sVoid, 'wonder_void_mars_foundry');
+      check('煌皇 Lv2 ⇒ 马尔斯铸造宫（需 Lv3）被挡住并给出理由',
+        typeof blockedVoid === 'string' && blockedVoid.length > 0, 'blocked=' + blockedVoid);
+      M.veil.paths.void.domains.emperor = 3;
+      check('煌皇 Lv3 且材料够 ⇒ 同一座奇观放行（只切领域等级）',
+        SB.workshop.wonderBlocked(sVoid, 'wonder_void_mars_foundry') === null,
+        'blocked=' + SB.workshop.wonderBlocked(sVoid, 'wonder_void_mars_foundry'));
+      check('煌皇奇观记进飞升账本并给出独立乘区（录一次 ⇒ 拥有 + 工艺 ×3）',
+        SB.voidFx.recordWonderBuild('wonder_void_mars_foundry') === true
+          && SB.voidFx.wonderOwned('wonder_void_mars_foundry') === true
+          && SB.voidFx.craftWonderMul() === 3,
+        'own=' + SB.voidFx.wonderOwned('wonder_void_mars_foundry')
+          + ' mul=' + SB.voidFx.craftWonderMul());
+    } finally {
+      M.veil = voidSnap;
+    }
+
     /* ---------------- ⑧ UI：帷幕是独立页签，不是弹窗 ---------------- */
     /* 2026-11-17 晚用户拍板：「加一个新的标签，就叫帷幕，点了就切换到帷幕页面，不是弹窗那种」。
      * 原先落在轮回商店页底部的 .meta-veil 入口卡已随本次改动删除 —— 这里改钉新形态：
@@ -297,9 +348,11 @@ export function run({ SB, check }) {
     check('PANE_KEYS 含独立页签 veil（点页签切页，不是弹窗）',
       keys.indexOf('veil') >= 0 && keys.indexOf('meta') >= 0, 'keys=' + keys.join(','));
     const hubHtml = SB.ui.veilHub && SB.ui.veilHub.markup ? SB.ui.veilHub.markup() : '';
-    check('帷幕页正文出三张路径卡（data-veil-path）',
-      (hubHtml.match(/data-veil-path=/g) || []).length === 3,
-      'len=' + hubHtml.length + ' cards=' + (hubHtml.match(/data-veil-path=/g) || []).length);
+    /* 2026-12-10 起三张卡全是真入口（此前虚境升华那张挂 data-veil-preview，只数得到 2）。 */
+    check('帷幕页正文出三张路径卡（data-veil-path，无只读预览卡）',
+      (hubHtml.match(/data-veil-path=/g) || []).length === 3 && hubHtml.indexOf('data-veil-preview') < 0,
+      'len=' + hubHtml.length + ' cards=' + (hubHtml.match(/data-veil-path=/g) || []).length
+        + ' preview=' + (hubHtml.indexOf('data-veil-preview') >= 0));
     check('大厅写明第几重帷幕 / 已开路径数 / 飞升点余额',
       /第 \d+ 重帷幕/.test(hubHtml) && /已开启 \d+ \/ 3/.test(hubHtml) && /飞升点/.test(hubHtml), '');
     check('大厅不再有「关闭」语义（页签即导航，右上角改为飞升点余额）',

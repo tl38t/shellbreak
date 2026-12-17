@@ -35,6 +35,14 @@
     if (text != null) n.textContent = text;
     return n;
   }
+  function localizedText(key, fallback, params) {
+    var i18n = root.SB && root.SB.i18n;
+    if (i18n && i18n.t) {
+      var value = i18n.t(key, params || {});
+      if (value) return value;
+    }
+    return fallback;
+  }
   function se() { return doc.scrollingElement || doc.documentElement; }
   function tabsH() { return (doc.querySelector('.tabs') || {}).offsetHeight || 0; }
   function txt(id) { var n = doc.getElementById(id); return n ? String(n.textContent || '').trim() : '-'; }
@@ -221,11 +229,15 @@
       }).observe({ type: 'layout-shift', buffered: false });
     } catch (e) { R.log('（本机不支持 layout-shift 观测）', '#8aa'); }
 
-    R.log('=== 环境 ===\n' + env(), '#8aa');
+    R.log(localizedText('ui.diag.selftest.heading.environment', '=== 环境 ===') + '\n' + env(), '#8aa');
 
     (function phase1() {
       /* 阶段 1：静止漂移 —— 把 scrollY 放到 1000，什么都不做，看它会不会自己变 */
-      R.log('\n=== ① 静止漂移（4 秒，不触碰）===');
+      R.log('\n' + localizedText(
+        'ui.diag.selftest.heading.static_drift',
+        '=== ① 静止漂移（4 秒，不触碰）===',
+        { phaseNumber: 1, testDurationSeconds: 4 }
+      ));
       var el0 = se();
       var target = Math.min(1000, Math.max(0, el0.scrollHeight - root.innerHeight));
       el0.scrollTop = target;
@@ -247,7 +259,11 @@
 
     function phase2() {
       /* 阶段 2：连续滚动回退检测 —— 程序逐步加大 scrollTop，看读回值有没有倒退 */
-      R.log('\n=== ② 连续滚动（20 步，程序驱动）===');
+      R.log('\n' + localizedText(
+        'ui.diag.selftest.heading.programmatic_scroll',
+        '=== ② 连续滚动（20 步，程序驱动）===',
+        { phaseNumber: 2, stepCount: 20 }
+      ));
       var s = se();
       var start = Math.min(200, Math.max(0, s.scrollHeight - root.innerHeight - 40));
       var step = 80, i = 0, last = start, backs = 0, maxBack = 0, miss = 0;
@@ -273,7 +289,11 @@
 
     function phase3() {
       /* 阶段 3：滚到底弹回 —— 客户原话「巢穴页滚到最底会弹回去」 */
-      R.log('\n=== ③ 滚到底部（3 秒）===');
+      R.log('\n' + localizedText(
+        'ui.diag.selftest.heading.bottom_bounce',
+        '=== ③ 滚到底部（3 秒）===',
+        { phaseNumber: 3, testDurationSeconds: 3 }
+      ));
       var s = se();
       var max = s.scrollHeight - root.innerHeight;
       s.scrollTop = max;
@@ -295,7 +315,11 @@
     function phase4() {
       /* 阶段 4：各页签高度扫描 —— 找哪个页的内容会变。
        * ⚠️ 记下原始页签，结束后切回，否则客户自测完会莫名停在「成就」页。 */
-      R.log('\n=== ④ 页签高度（看哪一页在变）===');
+      R.log('\n' + localizedText(
+        'ui.diag.selftest.heading.tab_height_scan',
+        '=== ④ 页签高度（看哪一页在变）===',
+        { phaseNumber: 4 }
+      ));
       var backTo = null;
       try { backTo = root.SB && root.SB.game && root.SB.game.getTab ? root.SB.game.getTab() : null; } catch (e) {}
       var keys = (root.SB && root.SB.ui && root.SB.ui.render && root.SB.ui.render.PANE_KEYS) || [];
@@ -327,7 +351,7 @@
 
     function finish() {
       var bad = result.drift > 4 || result.back > 0 || result.bounce > 4 || result.misses > 2;
-      R.log('\n=== 汇总 ===', '#5be3a4');
+      R.log('\n' + localizedText('ui.diag.selftest.heading.summary', '=== 汇总 ==='), '#5be3a4');
       R.log('  静止漂移 ' + result.drift + ' px');
       R.log('  滚动回退 ' + result.back + ' 次（最大 ' + result.maxBack + ' px，定位偏差 ' + result.misses + ' 步）');
       R.log('  底部弹回 ' + result.bounce + ' px');

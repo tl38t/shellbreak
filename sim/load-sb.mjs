@@ -49,6 +49,9 @@ const NO_DOM = [
   'src/prestige.js',
   'src/challenges.js',
   'src/auto-research.js',
+  /* 跨周目商店自动升级（2026-12-08）：与 index.html 同位置，auto-tree 依赖 prestige 的
+   * 正式购买 API，必须排在 prestige.js 之后；缺它则 e2e 沙箱里自动升级根本不存在。 */
+  'src/auto-tree.js',
 ];
 
 /* 固定种子的 PRNG。⚠️ 2026-09-28： economy.js 里「冰封期冻死族民」那条判定**裸调

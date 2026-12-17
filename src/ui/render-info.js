@@ -13,6 +13,10 @@
   function englishLocale() {
     return !!(SB.i18n && SB.i18n.getLocale && SB.i18n.getLocale() === 'en-US');
   }
+  function translatedLocaleEnabled() {
+    return !!(SB.i18n && SB.i18n.isEnabled && SB.i18n.isEnabled() &&
+      SB.i18n.getLocale && SB.i18n.getLocale() !== 'zh-CN');
+  }
   function localizedBuildingName(id, fallback) {
     return SB.i18n && SB.i18n.buildingName
       ? SB.i18n.buildingName(id, fallback) : (fallback || '');
@@ -29,7 +33,7 @@
       wonder_void_mars_foundry: 'wonder.void_mars_foundry.name'
     };
     if (voidWonderNames[id]) return tr(voidWonderNames[id], null, fallback || id || '');
-    if (!englishLocale()) return fallback || id || '';
+    if (!translatedLocaleEnabled()) return fallback || id || '';
     var throneNames = {
       theo_state: 'wonder.supreme_throne.name',
       egalitarianism: 'wonder.supreme_throne.name.space_collective',
@@ -55,7 +59,7 @@
     return String(id || '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
   }
   function localizedWorkshopItemName(type, id, fallback) {
-    if (!englishLocale()) return fallback || id || '';
+    if (!translatedLocaleEnabled()) return fallback || id || '';
     if (type === 'tool') return tr('tool.' + workshopItemSlug(id) + '.name', null, fallback || id || '');
     if (type === 'craft' && id === 'craft_strongprop') return tr('resource.strong_propellant_rocket_engine.name', null, fallback || id || '');
     if (type === 'craft' && id === 'craft_thinafilm') return tr('resource.theta_metal_adaptive_film.name', null, fallback || id || '');
@@ -78,14 +82,14 @@
     return nameKey ? nameKey.slice(0, -'.name'.length) + '.' + field : '';
   }
   function localizedPolicyName(policy) {
-    if (!policy || !englishLocale()) return policy ? (policy.name || '') : '';
+    if (!policy || !translatedLocaleEnabled()) return policy ? (policy.name || '') : '';
     var research = SB.ui && SB.ui.renderParts && SB.ui.renderParts.research;
     if (research && typeof research.policyName === 'function') return research.policyName(policy);
     var key = localizedPolicyKey(policy.name, 'name');
     return key ? tr(key, null, policy.name) : (policy.name || '');
   }
   function localizedContentDescription(key, fallback, params) {
-    if (!englishLocale()) return fallback || '';
+    if (!translatedLocaleEnabled()) return fallback || '';
     var value = tr(key, params || {}, '');
     return value && !/\{[A-Za-z0-9_]+\}/.test(value) ? value : (fallback || '');
   }
@@ -120,7 +124,7 @@
     return n;
   }
   function localizedMissingMaterials(s, cost) {
-    if (!englishLocale() || !s || !cost) return '';
+    if (!translatedLocaleEnabled() || !s || !cost) return '';
     var parts = [], key;
     for (key in cost) {
       if (!Object.prototype.hasOwnProperty.call(cost, key)) continue;
@@ -135,10 +139,10 @@
         requiredAmount: SB.economy && SB.economy.fmtAmt ? SB.economy.fmtAmt(cost[key]) : cost[key]
       }, ''));
     }
-    return parts.join('; ');
+    return parts.join(englishLocale() ? '; ' : '；');
   }
   function localizedWorkshopRequirement(item, s, type, why) {
-    if (!englishLocale() || !item || !why) return why || '';
+    if (!translatedLocaleEnabled() || !item || !why) return why || '';
     if (type === 'tool' && item.wip) return tr('workshop.tool.work_in_progress', null, why);
     if ((type === 'tool' || type === 'upgrade' || type === 'craft') &&
         !(s.lvl && s.lvl.workshop > 0)) {
@@ -182,7 +186,7 @@
         domainName: tr('domain.' + w.requiresVeilDomain + '.name', null, '')
       }, why);
     }
-    if (!englishLocale()) return why || '';
+    if (!translatedLocaleEnabled()) return why || '';
     if (w.need && !(s.techs && s.techs[w.need])) {
       var tech = SB.tech && SB.tech.byId ? SB.tech.byId(w.need) : null;
       return tr('workshop.requirement.technology', {
@@ -222,7 +226,7 @@
     return missing || tr('ui.status.conditions_not_met', null, why);
   }
   function localizedWonderBuildCost(s, id) {
-    if (!englishLocale() || !SB.wonder.buildCostNeed) return SB.wonder.buildCostText(s, id);
+    if (!translatedLocaleEnabled() || !SB.wonder.buildCostNeed) return SB.wonder.buildCostText(s, id);
     var need = SB.wonder.buildCostNeed(s, id), parts = [];
     if (!need) return '';
     for (var key in need) {
@@ -233,7 +237,7 @@
         buildingName: name, requiredLevels: need[key]
       }, name + ' · Level ' + need[key]));
     }
-    return parts.join('; ');
+    return parts.join(englishLocale() ? '; ' : '；');
   }
   function wonderHasRequirementBlock(s, w) {
     if (!w) return false;
@@ -261,7 +265,7 @@
       return tr('content.' + id + '.description', { bonusPercent: bonusText },
         String(fallback || '').replace('{bonusPercent}', bonusText));
     }
-    if (!englishLocale()) return fallback || '';
+    if (!translatedLocaleEnabled()) return fallback || '';
     if (id === 'wonder_throne') {
       var branch = s && s.gov === 'theo_state' ? 'faith'
         : s && s.gov === 'egalitarianism' ? 'crafting'
@@ -279,9 +283,19 @@
         ? SB.economy.starTerraformDuration(s, config.GEEK_TERRA_SECONDS || 3600)
         : (config.GEEK_TERRA_SECONDS || 3600);
       var upgradeText = tr('tech.ecological_restoration.unlock_desc', { levelThreshold: 3 }, '');
-      var listStart = upgradeText.indexOf('upgrade costs for '), listEnd = upgradeText.indexOf(' reset', listStart);
+      var affectedBuildings = '';
+      if (englishLocale()) {
+        var englishAffected = upgradeText.match(/upgrade costs for (.+?) reset/);
+        affectedBuildings = englishAffected ? englishAffected[1] : '';
+      } else {
+        var traditionalAffected = upgradeText.match(/後[，,]\s*(.+?)建築升級(?:消耗|花費)/);
+        affectedBuildings = traditionalAffected ? traditionalAffected[1] : '';
+      }
       var reductions = String(fallback || '').match(/恩克拉多斯下调(?:最多)?\s*(\d+)\s*级、泰拉再下调\s*(\d+)\s*级[\s\S]*?廉租社区单独为\s*(\d+)\s*级\s*\/\s*合计\s*(\d+)\s*级/);
-      function levelReduction(value) { value = Number(value) || 0; return value + (value === 1 ? ' level' : ' levels'); }
+      function levelReduction(value) {
+        value = Number(value) || 0;
+        return englishLocale() ? value + (value === 1 ? ' level' : ' levels') : value + '級';
+      }
       function durationText(seconds) {
         seconds = Math.max(0, Math.floor((Number(seconds) || 0) + 0.5));
         var hours = Math.floor(seconds / 3600), minutes = Math.floor((seconds % 3600) / 60), remainder = seconds % 60;
@@ -289,14 +303,14 @@
         if (remainder) return tr('game.duration.minutes_seconds', { minutes: minutes, seconds: remainder }, minutes + ' min ' + remainder + ' sec');
         return tr('save.time.duration.minutes', { count: minutes }, minutes + ' min');
       }
-      if (listStart >= 0 && listEnd > listStart && reductions) {
+      if (affectedBuildings && reductions) {
         return localizedContentDescription('wonder.geek.description', fallback || '', {
           environmentCardName: tr('ui.pane.environment.title', null, '自然环境'),
           worldAName: tr('ui.star_map.body.enceladus.name', null, '恩克拉多斯'),
           worldBName: tr('ui.star_map.body.terra.name', null, '泰拉'),
           worldATime: durationText(enceladusTime),
           worldBTime: durationText(terraTime),
-          affectedBuildingList: upgradeText.slice(listStart + 'upgrade costs for '.length, listEnd),
+          affectedBuildingList: affectedBuildings,
           worldAReduction: levelReduction(reductions[1]),
           worldBAdditionalReduction: levelReduction(reductions[2]),
           communityReduction: levelReduction(reductions[3]),
@@ -356,7 +370,7 @@
     return localizedContentDescription(key, item.desc || '', params || {});
   }
   function localizedTreeNodeName(type, id, fallback) {
-    if (!englishLocale()) return fallback || id || '';
+    if (!translatedLocaleEnabled()) return fallback || id || '';
     var key = type === 'tech' ? 'tech.' + id + '.name' : 'civic.data.' + id + '.name';
     return tr(key, null, fallback || id || '');
   }
@@ -371,7 +385,8 @@
     if (!item) return '';
     var key = 'civic.data.' + item.id + '.description', special = {};
     if (item.id !== 'supreme_directive') {
-      var description = localizedStaticText(key, item.desc || '');
+      var params = englishTemplateParams(key, item.desc, special);
+      var description = localizedStaticText(key, item.desc || '', params || {});
       if (item.id === 'unity' && s && s.civics && s.civics.unity
           && SB.state && SB.state.ascendProgress && SB.game && SB.game.meta) {
         var progress = SB.state.ascendProgress(s, SB.game.meta());
@@ -512,7 +527,7 @@
   /* params 可选：译文里含占位符时填入字面值（如 kelp_prod 变量名不写进译文串，
    * 词典只留 {codeVar}，运行时把真值填回）。不传参数时行为与旧版完全一致。 */
   function localizedStaticText(key, fallback, params) {
-    if (!englishLocale()) return fallback || '';
+    if (!translatedLocaleEnabled()) return fallback || '';
     var value = tr(key, params || null, '');
     return value && !/\{[A-Za-z0-9_]+\}/.test(value) ? value : (fallback || '');
   }
@@ -683,7 +698,7 @@
     var condition = tech
       ? (item.cond ? (SB.tech.condText(item.cond, s) || tr('tree.condition.eureka.default', null, '尤里卡条件')) : tr('tree.condition.eureka.not_required', null, '无需尤里卡'))
       : item.boost
-        ? (englishLocale() ? (SB.tech.condText(item.boost, s) || SB.civic.boostText(s, item)) : SB.civic.boostText(s, item))
+        ? (translatedLocaleEnabled() ? (SB.tech.condText(item.boost, s) || SB.civic.boostText(s, item)) : SB.civic.boostText(s, item))
         : localizedStaticText('civic.data.' + id + '.inspiration', '无需鼓舞');
     var conditionProgress = tech && !revealed && short ? short.txt : '';
     var progress = short && short.need > 0 && !done
@@ -815,7 +830,7 @@
     }
     var studyCost = cost ? SB.economy.costOwnedTxt(s, (function () { var c = {}; c[currency] = cost; return c; })()) : '';
     var blockHead = blocked ? String(blocked).split('：')[0] : '';
-    var buttonText = done ? state : blocked ? (englishLocale() ? state : (blockHead || state)) : cost
+    var buttonText = done ? state : blocked ? (translatedLocaleEnabled() ? state : (blockHead || state)) : cost
       ? tr('tree.detail.study_button.paid', { cost: studyCost }, '研究　' + studyCost)
       : tr('tree.detail.study_button.free', null, '免费研究');
     var box = el('modalBox'), modal = el('modal');
@@ -850,7 +865,7 @@
       (tech && revealed && TECH_FLAVOR[id] ? '<p class="b-flavor">' + localizedStaticText('ui.content.tech_flavor.' + id, TECH_FLAVOR[id], TECH_FLAVOR_PARAMS[id]) + '</p>' : '') +
       (civicFlavor ? '<p class="b-flavor' + (voidCivic ? ' void-flavor' : '') + '">' + civicFlavor + '</p>' : '') +
       '<div class="tree-detail-actions"><button class="btn buy" type="button" data-tree-study="' + (tech ? 'tech' : 'civic') + '" data-' + (tech ? 'tech' : 'civic') + '="' + id + '"' +
-      (done || blocked ? ' disabled' : '') + (blocked ? ' title="' + (englishLocale() ? state : blocked) + '"' : '') + '>' + buttonText + '</button>' +
+      (done || blocked ? ' disabled' : '') + (blocked ? ' title="' + (translatedLocaleEnabled() ? state : blocked) + '"' : '') + '>' + buttonText + '</button>' +
       '<button class="btn tree-back" type="button" data-modal-close="1">' + tr('tree.detail.action.back_to_tree', null, '返回树图') + '</button></div>';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
@@ -1605,7 +1620,7 @@
     var desc = localizedWorkshopItemDescription(type, item);
     if (type === 'craft') {
       var mul = W.craftMul(s, item);
-      if (englishLocale() && !/[\u3400-\u9fff]/.test(desc)) {
+      if (translatedLocaleEnabled()) {
         var outputName = SB.i18n && SB.i18n.resourceName
           ? SB.i18n.resourceName(item.res, SB.RESS[item.res] ? SB.RESS[item.res].name : item.res)
           : (SB.RESS[item.res] ? SB.RESS[item.res].name : item.res);

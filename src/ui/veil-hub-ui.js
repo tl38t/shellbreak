@@ -25,13 +25,17 @@
   var SB = root.SB || (root.SB = {});
   var UI = SB.ui || (SB.ui = {});
 
-  /* wip = 玩家门禁：目前仅虚境升华使用；该路径即便已写入 opened 也不会进入，效果代码仍可预先接好。
+  /* wip = 玩家门禁开关（当前三条路径都已开放，故无条目置 wip；保留字段供将来新路径用）。
    * focus = 卡片上的一句话定位（用户 2026-11-18 指定：工业与制造 / 科技与市政 / 采集与生产）。 */
   var PATHS = [
     { id: 'si', name: '硅基承续', focus: '工业与制造',
       closed: 'assets/veil/veil-gate-si-closed.webp', open: 'assets/veil/veil-gate-si-open.webp',
       seal: '已铆封', desc: '将自己的身体一步步替换为金属。' },
-    { id: 'vo', name: '虚境升华', focus: '科技与市政', wip: true, preview: true,
+    /* 2026-12-10 用户拍板开放虚境升华：去掉 wip + preview 两枚标记 ⇒
+     * 卡片走「已开启则点击进入」，操作界面 = 五领域星图（探索 1 点 / 升级 3、5 点）。
+     * ⚠️ 只删标记、不删预览代码：voidPreviewMode 那套仍可复用，
+     *    再挂一条 wip 路径时不必重写一遍只读视图。 */
+    { id: 'vo', name: '虚境升华', focus: '科技与市政',
       closed: 'assets/veil/veil-gate-vo-closed.webp', open: 'assets/veil/veil-gate-vo-open.webp',
       seal: '已消散', desc: '您听见的那些低语，是我们发出的。' },
     { id: 'gn', name: '生命织章', focus: '采集与生产',
@@ -197,7 +201,9 @@
       /* 页签形态之后不再需要关闭按钮（页签本身就是导航），原位改为飞升点余额。 */
       + '<div class="vh-points"><span>' + esc(tr('ui.veil.hub.points_balance', '飞升点')) + '</span>'
       + '<b>' + points().toFixed(2) + '</b></div></header>';
-    h += '<p class="vh-note">' + esc(tr('ui.veil.hub.note', '点击虚境升华卡片，可查看五个领域的赐福与剧情内容。')) + '</p>';
+    /* 2026-12-10 三条路径全开放后改口径：原先这句只说「点虚境卡看预览」，
+     * 现在它是真入口（花飞升点探索/升级），文案要跟着说玩法，不然读起来像还在预览。 */
+    h += '<p class="vh-note">' + esc(tr('ui.veil.hub.note', '三条飞升路径都能自选开启；虚境升华进入后，用飞升点在五个领域中探索、点亮并升级赐福。')) + '</p>';
     h += '<div class="vh-cards">';
     PATHS.forEach(function (p) {
       var op = isOpen(p.id);

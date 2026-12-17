@@ -70,8 +70,8 @@
       key = 'challenge.definition.kind.' + kinds[def.kind];
       fallback = def.kind;
     } else if (field === 'name') {
-      if (def.id === 'land_gold' && Number(tierIndex) > 0) {
-        key = 'challenge.definition.land_gold.name_tiered';
+      if (def.infiniteTiers && Number(tierIndex) > 0) {
+        key = 'challenge.definition.' + def.id + '.name_tiered';
         params = { tierNumber: tierNumberText(Number(tierIndex) + 1) };
       } else key = def.id === 'waterpollution' ? 'challenge.water_pollution.name' : 'challenge.definition.' + id + '.name';
       fallback = def.name;
@@ -84,9 +84,13 @@
         return tr(key, { scribeName: scribeName }, fallback);
       }
     } else if (field === 'reward') {
-      if (def.id === 'land_gold') {
-        key = 'challenge.definition.land_gold.reward';
-        params = { storageCapacityPercent: 100 * (Number(def.storageCapacityBonusPerTier) || 0.05) };
+      if (def.infiniteTiers) {
+        key = 'challenge.definition.' + def.id + '.reward';
+        params = {
+          storageCapacityPercent: 100 * (Number(def.storageCapacityBonusPerTier) || 0),
+          enemyScalePercent: 100 * (Number(def.enemyScaleSurchargePerTier) || 0),
+          militaryGrowthPercent: 100 * (Number(def.militaryGrowthBonusPerTier) || 0)
+        };
         fallback = '';
       } else if (def.tiers.length === 1) {
         key = 'challenge.definition.' + id + '.reward';
@@ -105,6 +109,19 @@
     } else if (field === 'goalText') {
       fallback = def.goalText || tr('ui.challenge.goal.theology_shellbreak', {}, '完成《神学》并凿穿天壳');
       if (!def.goalText) return fallback;
+      /* 暗物质饥荒三档目标不同（5000/20000/50000）：数字只在 tiersGoals 写一次，
+       * 卡片按当前展示档取对应文案；不传档位时退回第一档，避免显示 undefined。 */
+      if (def.id === 'dark_famine') {
+        var famineIdx = Math.max(0, Math.min((def.goalTexts || []).length - 1, Number(tierIndex) || 0));
+        key = 'challenge.definition.dark_famine.goal.tier_' + (famineIdx + 1);
+        return tr(key, {}, (def.goalTexts && def.goalTexts[famineIdx]) || def.goalText);
+      }
+      /* 殖民船三档目标不同（10/20/30 座）：与饥荒同式，数字只在 tiersGoals 写一次。 */
+      if (def.id === 'armada_flotilla') {
+        var flotillaIdx = Math.max(0, Math.min((def.goalTexts || []).length - 1, Number(tierIndex) || 0));
+        key = 'challenge.definition.armada_flotilla.goal.tier_' + (flotillaIdx + 1);
+        return tr(key, {}, (def.goalTexts && def.goalTexts[flotillaIdx]) || def.goalText);
+      }
       if (def.id === 'drift_terra') {
         key = 'game.challenge.wandering_terra.tier1.goal';
         return tr(key, { engineCount: 50, energyAmount: '50M' }, fallback);
@@ -121,7 +138,7 @@
       else key = 'challenge.definition.goal.dyson_verge_ascent';
     } else if (field === 'tierLabel') {
       if (def.infiniteTiers) {
-        key = 'challenge.definition.land_gold.tier_label';
+        key = 'challenge.definition.' + def.id + '.tier_label';
         params = { tierNumber: tierNumberText(Number(tierIndex) + 1) };
         fallback = String(Number(tierIndex) + 1);
       } else fallback = def.tiers[tierIndex].label;
@@ -222,6 +239,30 @@
         pollutionValue: SB.economy.fmtAmt(s.pollution || 0),
         dysonProgressPercent: Math.floor((SB.economy.dysonPct ? SB.economy.dysonPct(s) : 0) * 100)
       }, '');
+    }
+    if (def.id === 'dark_famine') {
+      /* 读 s.got.darkmatter（addRes 的单轮回累计台账），与 goalMet 同源；
+       * 不读库存 —— 挑战里上限减半，库存永远到不了 5000，面板会永远显示 5 / 5000。 */
+      var famineIdx = api.normalizeTierIndex ? api.normalizeTierIndex(def.id, s.challenge && s.challenge.tier) : 0;
+      var famineGoal = (def.tiersGoals && def.tiersGoals[famineIdx]) || def.goal;
+      var famineNow = Math.floor((s.got && s.got.darkmatter) || 0);
+      var famineNeed = Number(famineGoal && famineGoal.n) || 5000;
+      return tr('ui.challenge.progress.dark_famine', {
+        darkmatterProduced: famineNow.toLocaleString(),
+        darkmatterRequired: famineNeed.toLocaleString()
+      }, '单轮回累计产出暗物质 ' + famineNow.toLocaleString() + ' / ' + famineNeed.toLocaleString());
+    }
+    if (def.id === 'armada_flotilla') {
+      /* 读 prestige 的本飞升累计（cycleCount + 本局已建），与 goalMet 同源；
+       * 不读 meta.armada.count（那是跨飞升总量，永不清零 ⇒ 面板会一进场就显示已达标）。 */
+      var flotillaIdx2 = api.normalizeTierIndex ? api.normalizeTierIndex(def.id, s.challenge && s.challenge.tier) : 0;
+      var flotillaGoal = (def.tiersGoals && def.tiersGoals[flotillaIdx2]) || def.goal;
+      var flotillaNow = (SB.prestige && SB.prestige.armadaCountThisAscension)
+        ? SB.prestige.armadaCountThisAscension(s) : 0;
+      var flotillaNeed = Number(flotillaGoal && flotillaGoal.n) || 10;
+      return tr('ui.challenge.progress.armada_flotilla', {
+        armadaBuilt: flotillaNow, armadaRequired: flotillaNeed
+      }, '本飞升建成船团 ' + flotillaNow + ' / ' + flotillaNeed + ' 座');
     }
     if (def.id === 'anarchy') {
       var anarchyCards = (s.cards || []).filter(function (id) { return id && id !== 'card_cycle_terminus'; });
@@ -457,15 +498,19 @@
        * 老档 / 改档也要能继续看到自己的进度，而不是被门禁静默抹掉。 */
       var prereq = api.prereqState(d.id, m), gateBlocked = !!prereq && !prereq.ok;
       var activeTimedOut = isActive && api.timedOut(s);
-      var statusKey = isActive ? (activeTimedOut ? 'tier_timed_out' : s.challengeDone ? 'goal_met' :
-        active.replay === true ? 'replay_in_progress' : 'challenge_in_progress') :
+      /* ⚠️ 2026-12-08「幽灵卡」显示兜底：账本已通关档数 done 领先于本局 active.tier 时，
+       *   这一档其实早已达标发奖，只是存档里的旧档位没同步（award 已修根，这里给老档看）。
+       *   replay 例外：玩家主动重打旧档时 done>active.tier 属正常，不算幽灵。 */
+      var ghostTier = isActive && active.replay !== true && Number(active.tier) < done;
+      var statusKey = isActive ? (ghostTier || s.challengeDone ? 'goal_met' :
+        activeTimedOut ? 'tier_timed_out' : active.replay === true ? 'replay_in_progress' : 'challenge_in_progress') :
         exhausted ? 'all_tiers_complete' : blocked ? 'waiting_for_current' : gateBlocked ? 'locked' :
           (tierCount > 1 ? 'next_tier_available' : 'not_completed');
       var status = challengeStatus(statusKey);
-      var goalText = definitionText(d, 'goalText');
+      var goalText = definitionText(d, 'goalText', selectedTierIndex);
       h += '<article class="challenge-card' + (isActive ? ' is-active' : '') + (exhausted ? ' is-complete' : '') + '">';
       h += '<header class="challenge-card-head"><span class="challenge-icon" aria-hidden="true"><img src="' + d.badge + '" alt="">' +
-        (exhausted ? '<img class="challenge-completion-medal" src="assets/challenges/challenge-completion-medal-v1.png" alt="">' : '') + '</span>' +
+        (exhausted ? '<img class="challenge-completion-medal" src="assets/challenges/challenge-completion-medal-v1-badge.webp" alt="">' : '') + '</span>' +
         '<div class="challenge-card-name"><h3>' + challengeName + '</h3><small>' + definitionText(d, 'kind') + ' · ' + summary + '</small></div>' +
         '<span class="challenge-status' + (exhausted ? ' done' : activeTimedOut ? ' failed' : isActive ? ' active' : gateBlocked ? ' locked' : '') + '">' + status + '</span></header>';
       h += '<div class="challenge-card-rule"><div class="challenge-rule-item"><small>' + tr('ui.challenge.run.restrictions', {}, '本轮限制') +
@@ -489,7 +534,10 @@
         else for (var tix = 0; tix < d.tiers.length; tix++) tierIndexes.push(tix);
         for (var tix = 0; tix < tierIndexes.length; tix++) {
           var ti = tierIndexes[tix], td = api.tierAt(d.id, ti), tierActive = isActive && Number(active.tier) === ti;
-          var tierState = tierActive ? challengeStatus(activeTimedOut ? 'tier_timed_out' : 'challenge_in_progress') :
+          /* ⚠️ 2026-12-08：幽灵卡老档里本局档位 < 已通关档数，档位行同样要印「已通关」，
+           *   不能再印「本轮挑战中」（与卡头 goal_met 同口径，避免两处打架）。 */
+          var tierState = tierActive ? challengeStatus(ghostTier ? 'tier_cleared' :
+            activeTimedOut ? 'tier_timed_out' : 'challenge_in_progress') :
             ti < done ? challengeStatus('tier_cleared') :
               ti === done && !blocked && !exhausted ? challengeStatus('next_tier') : challengeStatus('locked');
           /* ⚠️ 2026-11-15 玩家报「征服者人口上限没生效」顺带查出的第二处文案错：
@@ -681,7 +729,7 @@
       : '<i class="achv-item-badge" aria-hidden="true">' + (def.bld ? '◈' : '★') + '</i>';
     var h = '<div class="achv-item' + (earned ? ' is-earned' : '') + (def.key === 'voidEnd' ? ' is-void-ending' : '') + '">';
     h += '<span class="achv-item-icon">' + icon + (earned
-      ? '<img class="achv-earned-medal" src="assets/achievements/achievement-earned-medal-v1.png" alt="" aria-hidden="true">'
+      ? '<img class="achv-earned-medal" src="assets/achievements/achievement-earned-medal-v1-badge.webp" alt="" aria-hidden="true">'
       : '') + '</span>';
     h += '<div class="achv-item-body"><b>' + title + '</b><small>' + description + '</small>';
     if (prog) {

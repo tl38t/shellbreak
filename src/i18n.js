@@ -2,7 +2,7 @@
 
 (function (root) {
   var LOCALE_KEY = 'shellbreak.locale';
-  var SUPPORTED_PREFERENCES = ['steam', 'zh-CN', 'en-US', 'zh-TW'];
+  var SUPPORTED_PREFERENCES = ['steam', 'zh-CN', 'en-US', 'zh-TW', 'de-DE', 'ru-RU', 'ja-JP', 'ko-KR'];
   var platform = root.shellbreakPlatform;
   var canLocalize = !!(
     platform &&
@@ -36,8 +36,20 @@
 
   function localeForSteamLanguage(language) {
     var code = String(language || '').trim().toLowerCase().replace(/_/g, '-');
+    if (code === 'german' || code === 'de' || code.indexOf('de-') === 0) {
+      return isLocaleComplete('de-DE') ? 'de-DE' : 'zh-CN';
+    }
     if (code === 'tchinese' || code === 'zh-tw' || code === 'zh-hant' || code.indexOf('zh-tw-') === 0) {
       return isLocaleComplete('zh-TW') ? 'zh-TW' : 'zh-CN';
+    }
+    if (code === 'russian' || code === 'ru' || code.indexOf('ru-') === 0) {
+      return isLocaleComplete('ru-RU') ? 'ru-RU' : 'zh-CN';
+    }
+    if (code === 'japanese' || code === 'ja' || code === 'jp' || code.indexOf('ja-') === 0) {
+      return isLocaleComplete('ja-JP') ? 'ja-JP' : 'zh-CN';
+    }
+    if (code === 'koreana' || code === 'korean' || code === 'ko' || code === 'ko-kr' || code.indexOf('ko-') === 0) {
+      return isLocaleComplete('ko-KR') ? 'ko-KR' : 'zh-CN';
     }
     return code === 'english' || code === 'en' || code.indexOf('en-') === 0
       ? 'en-US'
@@ -49,6 +61,10 @@
     if (value === 'en-US') return dictionaries['en-US'] ? 'en-US' : 'zh-CN';
     if (value === 'zh-CN') return 'zh-CN';
     if (value === 'zh-TW') return isLocaleComplete('zh-TW') ? 'zh-TW' : 'zh-CN';
+    if (value === 'de-DE') return isLocaleComplete('de-DE') ? 'de-DE' : 'zh-CN';
+    if (value === 'ru-RU') return isLocaleComplete('ru-RU') ? 'ru-RU' : 'zh-CN';
+    if (value === 'ja-JP') return isLocaleComplete('ja-JP') ? 'ja-JP' : 'zh-CN';
+    if (value === 'ko-KR') return isLocaleComplete('ko-KR') ? 'ko-KR' : 'zh-CN';
     return localeForSteamLanguage(steamLanguage());
   }
 
@@ -56,7 +72,11 @@
     try {
       var saved = root.localStorage.getItem(LOCALE_KEY);
       preference = SUPPORTED_PREFERENCES.indexOf(saved) >= 0 ? saved : 'steam';
-      if (preference === 'zh-TW' && !isLocaleComplete('zh-TW')) preference = 'steam';
+      if ((preference === 'zh-TW' && !isLocaleComplete('zh-TW')) ||
+          (preference === 'de-DE' && !isLocaleComplete('de-DE')) ||
+          (preference === 'ru-RU' && !isLocaleComplete('ru-RU')) ||
+          (preference === 'ja-JP' && !isLocaleComplete('ja-JP')) ||
+          (preference === 'ko-KR' && !isLocaleComplete('ko-KR'))) preference = 'steam';
     } catch (e) {
       preference = 'steam';
     }
@@ -172,6 +192,10 @@
   function setLocale(value) {
     if (!canLocalize || SUPPORTED_PREFERENCES.indexOf(value) < 0) return false;
     if (value === 'zh-TW' && !isLocaleComplete('zh-TW')) return false;
+    if (value === 'de-DE' && !isLocaleComplete('de-DE')) return false;
+    if (value === 'ru-RU' && !isLocaleComplete('ru-RU')) return false;
+    if (value === 'ja-JP' && !isLocaleComplete('ja-JP')) return false;
+    if (value === 'ko-KR' && !isLocaleComplete('ko-KR')) return false;
     preference = value;
     try {
       root.localStorage.setItem(LOCALE_KEY, preference);
@@ -184,7 +208,11 @@
     var block = root.document && root.document.getElementById('localeSettingBlock');
     if (!block) return;
     var traditionalChineseAvailable = isLocaleComplete('zh-TW');
-    if (!canLocalize || (!dictionaries['en-US'] && !traditionalChineseAvailable)) {
+    var germanAvailable = isLocaleComplete('de-DE');
+    var russianAvailable = isLocaleComplete('ru-RU');
+    var japaneseAvailable = isLocaleComplete('ja-JP');
+    var koreanAvailable = isLocaleComplete('ko-KR');
+    if (!canLocalize || (!dictionaries['en-US'] && !traditionalChineseAvailable && !germanAvailable && !russianAvailable && !japaneseAvailable && !koreanAvailable)) {
       block.hidden = true;
       return;
     }
@@ -208,13 +236,22 @@
       ['en-US', 'ui.settings.language.english']
     ];
     if (traditionalChineseAvailable) options.push(['zh-TW', 'ui.settings.language.traditional_chinese']);
+    if (germanAvailable) options.push(['de-DE', 'ui.settings.language.german']);
+    if (russianAvailable) options.push(['ru-RU', 'ui.settings.language.russian']);
+    if (japaneseAvailable) options.push(['ja-JP', 'ui.settings.language.japanese']);
+    if (koreanAvailable) options.push(['ko-KR', 'ui.settings.language.korean']);
     options.filter(function (item) {
       return item[0] !== 'en-US' || dictionaries['en-US'];
     }).forEach(function (item) {
       var option = root.document.createElement('option');
       option.value = item[0];
       option.setAttribute('data-i18n', item[1]);
-      option.textContent = translate(item[1]);
+      var optionLabel = translate(item[1]);
+      var optionLocale = dictionaries[item[0]];
+      if (!optionLabel && optionLocale && typeof optionLocale[item[1]] === 'string') {
+        optionLabel = optionLocale[item[1]];
+      }
+      option.textContent = optionLabel;
       select.appendChild(option);
     });
     select.value = preference;

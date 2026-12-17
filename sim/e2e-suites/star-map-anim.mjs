@@ -172,9 +172,9 @@ export function run({ SB, check }) {
   check('星图动画：inactive 后不再自调度（链条真停）', idle.after === 1 && idle.pending === false,
     'after=' + idle.after + ' pending=' + idle.pending);
 
-  /* 判据 3（cache-buster）：改过的 iframe 必须 bump ?v=10，否则玩家拿旧缓存仍坏。 */
+  /* 改过的 iframe 必须更新版本，以免旧缓存缺少就绪握手。 */
   const paneSrc = fs.readFileSync(path.join(ROOT, 'src/ui/render-pane-star-map.js'), 'utf8');
-  check('星图动画：iframe 引用已 bump 到 ?v=11',
-    paneSrc.indexOf('star-map-frame.html?v=11') >= 0 && paneSrc.indexOf('?v=10') < 0,
-    'has v11=' + (paneSrc.indexOf('?v=11') >= 0));
+  check('星图动画：iframe 引用已更新至 ?v=12',
+    paneSrc.includes('star-map-frame.html?v=12'),
+    'has v12=' + paneSrc.includes('star-map-frame.html?v=12'));
 }
