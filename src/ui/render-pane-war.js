@@ -115,24 +115,36 @@
     var scaleLabel = tr('ui.crisis.scale.current', {
       currentScale: amount(currentScale), maxScale: amount(maxScale)
     });
-    var effects = [tr('ui.crisis.effect.global_output', {
-      percent: Math.round((1 - SB.war.CRISIS_PRODUCTION_MUL) * 100)
-    })];
-    if (crisis.id === 'horde') effects.push(tr('ui.crisis.effect.alien_output'));
-    if (crisis.id === 'machine') {
+    var live = SB.war.liveCrises(s);
+    var effects = SB.war.crisisProductionMul(s) < 1 ? [tr('ui.crisis.effect.global_output', {
+      percent: Math.round((1 - SB.war.crisisProductionMul(s)) * 100)
+    })] : [];
+    if (live.indexOf('horde') >= 0) effects.push(tr('ui.crisis.effect.alien_output'));
+    if (live.indexOf('machine') >= 0) {
       effects.push(tr('ui.crisis.effect.robot_output'));
       effects.push(tr('ui.crisis.effect.hydro_output', {
         percent: Math.round((1 - SB.war.CRISIS_HYDRO_ADDITIONAL_MUL) * 100)
       }));
     }
-    if (crisis.id === 'voidwalker') effects.push(tr('ui.crisis.effect.population_cap', {
+    if (live.indexOf('voidwalker') >= 0) effects.push(tr('ui.crisis.effect.population_cap', {
       percent: Math.round((1 - SB.war.CRISIS_POPULATION_CAP_MUL) * 100)
     }));
     var powerHtml = '<article class="war-overview-card war-power-card crisis-power">' +
       '<span class="war-power-emblem" aria-hidden="true"></span><div class="war-power-summary">' +
       esc(tr('ui.crisis.military_power')) + '：' + amount(power) + ' · ' +
       esc(tr('ui.crisis.military_rate', { rate: amount(powerRate) })) + '</div></article>';
-    var h = '<section class="war-campaign war-archive crisis-archive ' + (active ? 'is-active' : 'is-defeated') + '"><div class="war-archive-grid">' +
+    var targets = '';
+    if (crisis.scales) {
+      targets = '<div class="crisis-targets">' + SB.war.CRISIS_TYPES.map(function (type) {
+        var value = crisis.scales[type.id], chosen = value > 0 && type.id === crisis.id;
+        return '<button type="button" class="crisis-target" data-crisis-target="' + type.id +
+          '" aria-pressed="' + chosen + '"' + (value ? '' : ' disabled') + '>' +
+          '<img alt="" src="' + esc(crisisArtwork(type.id)) + '"><strong>' + esc(tr(type.nameKey)) +
+          '</strong><span>' + (value ? amount(value) + ' / ' + amount(maxScale) : esc(tr('ui.crisis.status.defeated'))) +
+          '</span><progress max="' + maxScale + '" value="' + value + '"></progress></button>';
+      }).join('') + '</div>';
+    }
+    var h = targets + '<section class="war-campaign war-archive crisis-archive ' + (active ? 'is-active' : 'is-defeated') + '"><div class="war-archive-grid">' +
       '<aside class="war-archive-cover" aria-label="' + esc(crisisName) + '">' +
       '<div class="war-portrait-window">' + (artwork ? '<img class="war-archive-art" src="' + esc(artwork) + '" alt="" decoding="async">' : '') +
       '<span class="war-archive-shade" aria-hidden="true"></span></div>' +
@@ -144,7 +156,7 @@
       '<div class="war-archive-current-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
       scalePct.toFixed(1) + '" aria-label="' + esc(tr('ui.crisis.scale.title') + '：' + scaleLabel) + '"><i style="width:' + scalePct.toFixed(2) + '%"></i></div>';
     if (active) h += '<div class="crisis-recovery">' + esc(tr('ui.crisis.scale.recovery', {
-      scalePerSecond: amount(maxScale * SB.war.RECOVERY_PER_SECOND)
+      scalePerSecond: amount(maxScale * SB.war.RECOVERY_PER_SECOND * SB.war.recoveryFactor(s))
     })) + '</div>';
     else h += '<div class="war-threat-copy crisis-defeated-copy">' + esc(tr('ui.crisis.defeated.copy')) + '</div>';
     h += '</div><div class="crisis-effects"><div class="war-record-head"><h2>' +
@@ -171,7 +183,7 @@
           cooldown: formatDuration(invasion.cooldownRemaining)
         })) + '</div>';
         if (invasion.warningPending) h += '<div class="war-warning">' + esc(tr('ui.war.invasion.warning', {
-          enemyName: crisisName,
+          enemyName: crisis.attacker ? tr('ui.crisis.name.' + crisis.attacker) : crisisName,
           countdown: formatDuration(invasion.countdownRemaining),
           enemySuccessPercent: Math.round(invasion.enemySuccessChance * 100)
         })) + '</div>';
@@ -274,7 +286,7 @@
       currentScale: amount(currentScale), maxScale: amount(maxScale)
     });
     var recoveryLabel = tr('ui.war.enemy.recovery', {
-      scalePerSecond: (maxScale * SB.war.RECOVERY_PER_SECOND).toFixed(2)
+      scalePerSecond: (maxScale * SB.war.RECOVERY_PER_SECOND * SB.war.recoveryFactor(s)).toFixed(2)
     });
     var populationCapLabel = tr('ui.war.enemy.population_cap', { remainingPopCap: remainingCap });
     var capSummary = tr('ui.war.enemy.cap_reductions', {
@@ -447,7 +459,7 @@
         '<div class="ds">' + esc(tr('ui.war.soft_power.effect')) + '</div>' +
         '<div class="ds">' + esc(tr('ui.war.soft_power.limit')) + '</div>' +
         '</div><button type="button" class="btn' + (available ? ' buy' : '') + '" data-war-soft="' +
-        esc(soft.id) + '"' + (available ? '' : ' disabled' + (softBlocked ? ' title="' + esc(tr('ui.war.soft_power.blocked_weapon_critique')) + '"' : (capReached ? ' title="' + esc(tr('ui.war.soft_power.cap')) + '"' : currentScale <= 0 ? ' title="' + esc(tr('ui.war.action.unavailable')) + '"' : ''))) + '>' +
+        esc(soft.id) + '"' + (available ? '' : ' disabled' + (softBlocked ? ' title="' + esc(SB.challenges.exposure(s) ? SB.challenges.byId('dark_forest').text('rule', s.challenge.tier) : tr('ui.war.soft_power.blocked_weapon_critique')) + '"' : (capReached ? ' title="' + esc(tr('ui.war.soft_power.cap')) + '"' : currentScale <= 0 ? ' title="' + esc(tr('ui.war.action.unavailable')) + '"' : ''))) + '>' +
         esc(tr(soft.key)) + '</button></article>';
     }
     if (softActions.length) h += '</div>';
@@ -477,6 +489,8 @@
       '" data-war-annex="1"' + (annexAllowed ? '' : ' disabled title="' + esc(tr('ui.war.action.power_shortage')) + '"') +
       '>' + esc(tr('ui.war.annex.button')) + '</button></div>';
     h += '</section></div></section>';
+    var exposure = SB.challenges.exposure(s);
+    if (exposure) h = '<div class="warnbox">' + esc(tr('challenge.definition.dark_forest.panel', exposure)) + '</div>' + h;
     h += heritageSection(s);
     return h;
   }

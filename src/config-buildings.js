@@ -1001,7 +1001,7 @@
     biomatlab: 'workshop', rheamine: 'space', titancloud: 'space',
     /* ERA8（2026-10-19 · B7）：机器人充能站原归工坊区（机器人产线家族）；2026-10-21 用户拍板改归
      *   礁栖核心（核心区）—— 故其等级现计入 coreFaithMul（礁栖核心每级 +10% 信仰）与「我们在此」卡的
-     *   coreSpaceFaithMul（core+space 每级 +10%）两项信仰乘区，且王权制政体下建造 −10%。
+     *   coreSpaceFaithMul（core+space 每级 +10%）两项信仰乘区，且君主制政体下建造 −10%。
      *   ⚠️ 这些是按 zone 自动派生的副作用，非机器人机制本意；若只想挪 UI 分区不想加信仰需另写排除。 */
     robotbay: 'core',
     /* ERA9（2026-10-19）：马尔斯工造中心归星海区（异星制造，与 rheamine/titancloud 同区 ⇒ 吃 spaceCostMul）；

@@ -340,11 +340,7 @@
       var crisisBefore = currentScale(enemy);
       enemy.currentScale = Math.max(0, crisisBefore - loss);
       var crisis = crisisOf(s);
-      crisis.currentScale = enemy.currentScale;
-      if (enemy.currentScale <= 0) {
-        crisis.defeated = true;
-        awardCrisisDefeat(s);
-      }
+      applyCrisisScale(s, crisis.id, enemy.currentScale);
       return crisisBefore - enemy.currentScale;
     }
     for (key in state.enemies) if (Object.prototype.hasOwnProperty.call(state.enemies, key)) {
@@ -373,13 +369,14 @@
         crisisRecord.attackTimerInitialized = true;
         if (SB.game && SB.game.markDirty) SB.game.markDirty();
       }
-      var crisisScaleAtStart = crisisActive(s) ? currentScale(crisisEnemy(s)) : 0;
+      var crisisScaleAtStart = crisisActive(s) ? currentScale(crisisEnemy(s, s.crisis.attacker)) : 0;
       if (crisisActive(s)) {
-        var boss = crisisEnemy(s);
-        var crisisRecoveryMul = (SB.challenges && SB.challenges.enemyRecoveryMul)
-          ? SB.challenges.enemyRecoveryMul(s) : 1;
-        recoverEnemy(boss, elapsed, crisisRecoveryMul);
-        crisisOf(s).currentScale = boss.currentScale;
+        var crisisRecoveryMul = recoveryFactor(s) * (SB.challenges ? SB.challenges.enemyRecoveryMul(s) : 1);
+        liveCrises(s).forEach(function (id) {
+          var boss = crisisEnemy(s, id);
+          recoverEnemy(boss, elapsed, crisisRecoveryMul);
+          applyCrisisScale(s, id, boss.currentScale);
+        });
       }
       apertureAutoStrike(s, elapsed);
       advanceInvasion(s, elapsed, emit, !!(opts && opts.deferBreakUI), crisisScaleAtStart);
@@ -404,7 +401,7 @@
     }
     var faithReduction = clamp(nonNegative(enemy.faithReduction), 0, 0.30);
     var cultureReduction = clamp(nonNegative(enemy.cultureReduction), 0, 0.30);
-    var cap = base * Math.max(0.40, 1 - faithReduction - cultureReduction);
+    var cap = base * (enemy.forestMul || 1) * Math.max(0.40, 1 - faithReduction - cultureReduction);
     /* 征服者三档永久奖励：敌国规模上限 ×0.95/×0.90/×0.85（−5%/−10%/−15%）。
      * 与 faith/culture/soft_power 按敌国累积的削减是不同轴，此处叠加为全局永久乘区。 */
     if (SB.challenges && SB.challenges.enemyScaleCapMul) cap *= SB.challenges.enemyScaleCapMul();
@@ -426,6 +423,17 @@
     var available = pool.filter(function (nameKey) { return !used[nameKey]; });
     if (!available.length) available = pool;
     return available[Math.floor(randomValue() * available.length)];
+  }
+  function syncExposure(s, enemy, fresh) {
+    if (!enemy || enemy.status === 'annexed') return enemy;
+    var info = SB.challenges && SB.challenges.exposure(s);
+    var mul = info ? 1 + info.x / 100 : 1;
+    if (mul !== (enemy.forestMul || 1)) {
+      var damage = fresh ? 0 : effectiveMaxScale(enemy) - currentScale(enemy);
+      enemy.forestMul = mul;
+      enemy.currentScale = Math.max(0, effectiveMaxScale(enemy) - damage);
+    }
+    return enemy;
   }
   function registerEnemy(s, definition) {
     var state = ensureState(s);
@@ -454,6 +462,7 @@
     enemy.cultureReduction = clamp(nonNegative(enemy.cultureReduction), 0, 0.30);
     enemy.faithActions = Math.max(0, Math.floor(nonNegative(enemy.faithActions)));
     enemy.cultureActions = Math.max(0, Math.floor(nonNegative(enemy.cultureActions)));
+    syncExposure(s, enemy, !existing);
     enemy.currentScale = Math.min(effectiveMaxScale(enemy),
       typeof enemy.currentScale === 'number' && isFinite(enemy.currentScale) ? Math.max(0, enemy.currentScale) : enemy.baseScale);
     if (enemy.status !== 'annexed') enemy.status = 'active';
@@ -488,7 +497,7 @@
   }
   function enemyOf(s, enemyId) {
     var state = ensureState(s);
-    return state && state.enemies[String(enemyId)] || null;
+    return syncExposure(s, state && state.enemies[String(enemyId)] || null, false);
   }
   function wonderOwned(s, wonderId) {
     return !!(SB.wonder && SB.wonder.owned && SB.wonder.owned(s) && SB.wonder.owned(s)[wonderId]);
@@ -554,8 +563,39 @@
     var crisis = crisisOf(s);
     return !!(crisis && crisis.defeated !== true && nonNegative(crisis.currentScale) > 0);
   }
-  function crisisEnemy(s) {
-    var crisis = crisisOf(s), definition = crisis && crisisDefinition(crisis.id);
+  function liveCrises(s) {
+    var c = crisisOf(s);
+    if (!c || c.defeated) return [];
+    return c.scales ? Object.keys(c.scales).filter(function (id) { return c.scales[id] > 0; }) : [c.id];
+  }
+  function remainingPercent(s) {
+    var c = crisisOf(s);
+    if (!c) return 100;
+    if (!c.scales) return 100 * currentScale(crisisEnemy(s)) / effectiveMaxScale(crisisEnemy(s));
+    return 100 * liveCrises(s).reduce(function (sum, id) { return sum + c.scales[id]; }, 0) / (3 * CRISIS_BASE_SCALE);
+  }
+  function selectCrisis(s, id) {
+    var c = crisisOf(s);
+    if (!c || !c.scales || liveCrises(s).indexOf(id) < 0) return false;
+    c.id = id;
+    c.currentScale = c.scales[id];
+    return true;
+  }
+  function applyCrisisScale(s, id, scale) {
+    var c = crisisOf(s);
+    if (c.scales) {
+      c.scales[id] = scale;
+      if (id === c.attacker && scale <= 0) c.attacker = randomItem(liveCrises(s));
+    }
+    if (id === c.id) c.currentScale = scale;
+    if (c.currentScale > 0) return;
+    if (c.scales && selectCrisis(s, liveCrises(s)[0])) return;
+    c.defeated = true;
+    awardCrisisDefeat(s);
+  }
+  function recoveryFactor(s) { return [0,1,0.75,0.5][liveCrises(s).length]; }
+  function crisisEnemy(s, id) {
+    var crisis = crisisOf(s), definition = crisis && crisisDefinition(id || crisis.id);
     if (!crisis || !definition) return null;
     return {
       id: 'terminal_crisis_' + definition.id,
@@ -563,7 +603,7 @@
       isTerminalCrisis: true,
       stage: 8,
       baseScale: CRISIS_BASE_SCALE,
-      currentScale: nonNegative(crisis.currentScale),
+      currentScale: nonNegative(crisis.scales ? crisis.scales[definition.id] : crisis.currentScale),
       faithReduction: 0,
       cultureReduction: 0,
       popCapPool: 0,
@@ -585,6 +625,11 @@
       attackTimerInitialized: true,
       rewardGiven: false
     };
+    if (SB.challenges && SB.challenges.playing(s, 'peaceful_day')) {
+      s.crisis.attacker = selected.id;
+      s.crisis.scales = {};
+      CRISIS_TYPES.forEach(function (type) { s.crisis.scales[type.id] = CRISIS_BASE_SCALE; });
+    }
     resetInvasion(ensureState(s));
     if (SB.game && SB.game.markDirty) SB.game.markDirty();
     return s.crisis;
@@ -599,22 +644,27 @@
     return SB.heritage && SB.heritage.onCrisisDefeated
       ? SB.heritage.onCrisisDefeated(s) : null;
   }
-  function crisisProductionMul(s) { return crisisActive(s) ? CRISIS_PRODUCTION_MUL : 1; }
+  function crisisProductionMul(s) {
+    if (!crisisActive(s)) return 1;
+    if (!s.crisis.scales) return CRISIS_PRODUCTION_MUL;
+    var count = Number(s.crisis.scales.horde > 0) + Number(s.crisis.scales.machine > 0);
+    return 1 - count * (1 - CRISIS_PRODUCTION_MUL);
+  }
   function crisisAlienOutputMul(s) {
     var crisis = crisisOf(s);
-    return crisisActive(s) && crisis.id === 'horde' ? 0 : 1;
+    return liveCrises(s).indexOf('horde') >= 0 ? 0 : 1;
   }
   function crisisRobotOutputMul(s) {
     var crisis = crisisOf(s);
-    return crisisActive(s) && crisis.id === 'machine' ? 0 : 1;
+    return liveCrises(s).indexOf('machine') >= 0 ? 0 : 1;
   }
   function crisisHydroOutputMul(s) {
     var crisis = crisisOf(s), mul = crisisProductionMul(s);
-    return mul * (crisisActive(s) && crisis.id === 'machine' ? CRISIS_HYDRO_ADDITIONAL_MUL : 1);
+    return mul * (liveCrises(s).indexOf('machine') >= 0 ? CRISIS_HYDRO_ADDITIONAL_MUL : 1);
   }
   function crisisPopulationCapMul(s) {
     var crisis = crisisOf(s);
-    return crisisActive(s) && crisis.id === 'voidwalker' ? CRISIS_POPULATION_CAP_MUL : 1;
+    return liveCrises(s).indexOf('voidwalker') >= 0 ? CRISIS_POPULATION_CAP_MUL : 1;
   }
   function enemySuccessChance(s, enemy) {
     var enemyPower = currentScale(enemy);
@@ -622,6 +672,9 @@
     var defensePower = power(s) + rate(s) * 600;
     var baseChance = !(defensePower > 0) ? 0.80
       : clamp(0.25 + 0.25 * (Math.log(enemyPower / defensePower) / Math.LN2), 0, 0.80);
+    var exposure = SB.challenges && SB.challenges.exposure(s);
+    baseChance = Math.min(0.95, baseChance + (exposure ? exposure.y / 100 : 0));
+    if (SB.challenges) baseChance *= 1 - SB.challenges.earned('dark_forest') / 10;
     return baseChance * (SB.wonder && SB.wonder.incomingInvasionSuccessMul
       ? SB.wonder.incomingInvasionSuccessMul(s) : 1);
   }
@@ -641,7 +694,7 @@
   }
   function invasionStatus(s) {
     var state = ensureState(s), crisisMode = hasCrisis(s);
-    var enemy = crisisMode ? crisisEnemy(s) : currentEnemy(s);
+    var enemy = crisisMode ? crisisEnemy(s, s.crisis.attacker) : currentEnemy(s);
     var maxScale = effectiveMaxScale(enemy);
     var scale = currentScale(enemy);
     var atRisk = crisisMode ? crisisActive(s) : scale > 0;
@@ -729,10 +782,11 @@
     s.res[resourceId] = Math.max(0, nonNegative(s.res[resourceId]) - amount);
     return { kind: 'material', resourceId: resourceId, amount: amount };
   }
+  function warLossMul() { return SB.challenges && SB.challenges.earned('last_generation') ? 0.75 : 1; }
   function losePopulation(s) {
     var population = nonNegative(s.pop);
     if (!(population > 0)) return null;
-    var amount = Math.min(population, clamp(Math.round(population * 0.005), 1, 100));
+    var amount = Math.min(population, clamp(Math.round(population * 0.005 * warLossMul()), 1, 100));
     s.pop = Math.max(0, population - amount);
     if (SB.folk && SB.folk.reconcile) SB.folk.reconcile(s);
     if (SB.folk && SB.folk.reconcileRobot) SB.folk.reconcileRobot(s);
@@ -778,6 +832,7 @@
     notifyWarToast('invasion', report);
   }
   function resolveInvasion(s, state, enemy, emit, offlineCatchup) {
+    var attacker = enemy.isTerminalCrisis && s.crisis.attacker;
     var chance = enemySuccessChance(s, enemy), scaleBefore = currentScale(enemy), succeeded = randomValue() < chance;
     var report = {
       type: succeeded ? 'success' : 'repelled', enemyNameKey: enemy.nameKey,
@@ -793,7 +848,8 @@
     }
     if (report.crisis) {
       var crisis = crisisOf(s);
-      if (crisis) crisis.currentScale = enemy.currentScale;
+      if (crisis) applyCrisisScale(s, attacker || crisis.id, enemy.currentScale);
+      if (crisis && crisis.scales) crisis.attacker = randomItem(liveCrises(s));
     }
     state.invasionThreat = 0;
     state.invasionWarning = 0;
@@ -819,7 +875,7 @@
   }
   function advanceInvasion(s, elapsed, emit, offlineCatchup, scaleAtStart) {
     var state = ensureState(s), crisisMode = hasCrisis(s);
-    var enemy = crisisMode ? crisisEnemy(s) : currentEnemy(s), remaining = elapsed;
+    var enemy = crisisMode ? crisisEnemy(s, s.crisis.attacker) : currentEnemy(s), remaining = elapsed;
     if (!state) return;
     if (!offlineCatchup) state.offlineInvasionResolved = false;
     if (!s.civics || !s.civics.military_training) { resetInvasion(state); return; }
@@ -1201,7 +1257,7 @@
      *    40 × 0.9 = 36 精确；未点亮时 cut=0 ⇒ ceil(n × 1) = n，行为零变更。 */
     var popLossRate = outcomeId !== 'failure' && policyEquipped(s, 'card_victory_day_parade')
       ? 0 : (result.popLoss || 0);
-    var rawLostPop = Math.ceil(nonNegative(s.pop) * popLossRate);
+    var rawLostPop = Math.ceil(nonNegative(s.pop) * popLossRate * warLossMul());
     var lostPop = Math.ceil(rawLostPop
       * (1 - clamp(nonNegative(s && s.perk && s.perk.warPopLoss), 0, 1)));
     if (lostPop > 0) {
@@ -1236,12 +1292,7 @@
       state.tradeRouteLevel = 0;
     } else {
       var crisis = crisisOf(s);
-      crisis.currentScale = enemy.currentScale;
-      if (enemy.currentScale <= 0) {
-        crisis.currentScale = 0;
-        crisis.defeated = true;
-        awardCrisisDefeat(s);
-      }
+      applyCrisisScale(s, crisis.id, enemy.currentScale);
     }
     if (SB.game && SB.game.markDirty) SB.game.markDirty();
     var result = {
@@ -1255,7 +1306,7 @@
        不会出现「界面点了有提示、模拟跑起来没有」的分叉。 */
     if (crisisMode) {
       result.crisis = true;
-      result.defeated = enemy.currentScale <= 0;
+      result.defeated = crisisOf(s).defeated;
     } else notifyWarToast('action', result);
     return result;
   }
@@ -1271,6 +1322,7 @@
   }
 
   SB.war = {
+    liveCrises: liveCrises, selectCrisis: selectCrisis, remainingPercent: remainingPercent, recoveryFactor: recoveryFactor,
     ACTIONS: ACTIONS,
     CRISIS_TYPES: CRISIS_TYPES.map(function (crisis) { return { id: crisis.id, nameKey: crisis.nameKey }; }),
     CRISIS_SCALE_MULTIPLIER: CRISIS_SCALE_MULTIPLIER,

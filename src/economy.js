@@ -205,6 +205,7 @@
     }
     /* 人口按完整个体计数。公摊面积等效果可能给出 x.5 床位，按要求向上取整；
      * 挑战人口硬上限仍在取整后钳制（当前挑战上限均为整数）。 */
+    if (SB.challenges && SB.challenges.playing(s, 'last_generation')) cap = Math.max(10, cap);
     return Math.min(Math.ceil(cap), SB.challenges ? SB.challenges.populationLimit(s) : Infinity);
   }
   /* 「住满」= 人口已经顶到上限，下一胎不会来。
@@ -753,15 +754,15 @@
     var b = null;
     for (var i = 0; i < SB.BUILDINGS.length; i++) if (SB.BUILDINGS[i].id === id) b = SB.BUILDINGS[i];
     var n = s.lvl[id] || 0, o = {}, hm = hallMul(s);
-    /* 王权制建造减耗（2026-09-30 · 市政《行政部门》解锁政体）：只在 zone==='core' 生效，
+    /* 君主制建造减耗（2026-09-30 · 市政《行政部门》解锁政体）：只在 zone==='core' 生效，
      *   乘在这里而不是 habitat.build ⇒ 面板显示的造价与真实扣的是同一笔。
-     *   ⚠️ 与 hallMul **并列相乘**：议事厅是「建筑给的减耗」、王权制是「制度给的」，
+     *   ⚠️ 与 hallMul **并列相乘**：议事厅是「建筑给的减耗」、君主制是「制度给的」，
      *      两条独立来源，谁也不知道谁的存在。 */
     var gm = (SB.civic && SB.civic.govBuildCostMul) ? SB.civic.govBuildCostMul(s, id) : 1;
     /* ⚠️ 2026-09-30 ERA4 · 王国大交易所：**贸易区域**建筑消耗 -10%（effect.tradeSave）。
      *    分区归属读 `b.zone` —— 它来自 BUILD_ZONE_OF（config），是本作分区的唯一真源，
      *    这里不许另写一份「哪些建筑算贸易区」的清单（那是第二份事实来源，必漂）。
-     *    三条减耗彼此独立相乘：议事厅(建筑) × 王权制(制度) × 大交易所(奇观，限贸易区)。 */
+     *    三条减耗彼此独立相乘：议事厅(建筑) × 君主制(制度) × 大交易所(奇观，限贸易区)。 */
     var wm = (b && b.zone === 'trade' && SB.wonder) ? SB.wonder.tradeSaveMul(s) : 1;
     /* ERA12 时隙殖民地（2026-11-23 · spec §4）：建成后逆时屋建筑消耗 −30%（**额外乘区**，
      * 不并进 hm/gm/wm）。只针对 chrono_house，不动其它建筑。 */
@@ -774,13 +775,13 @@
       ? SB.challenges.buildingCostMul(s) : 1;
     /* ⚠️ ERA5（2026-10-02）· 倒置搭建（upg_invertbuild）全建筑 −20% 造价（effect.invertBuildSave）；
      *    高压热机管道（upg_thermrecover）额外给**热液汽轮机** −30%（effect.hydroBuildSave）。
-     *    两条独立相乘、且排在 hm/gm/wm 之后 —— 与「议事厅/王权制/大交易所」同一道乘区纪律：
+     *    两条独立相乘、且排在 hm/gm/wm 之后 —— 与「议事厅/君主制/大交易所」同一道乘区纪律：
      *    它们是「制度给的减耗」，互不踩对方的定义域。 */
     var isb = 1 - upgSum(s, 'invertBuildSave');
     var hsb = (id === 'hydroturbine') ? (1 - upgSum(s, 'hydroBuildSave')) : 1;
     /* ⚠️ 2026-10-05 · 匠作省料（perk.buildSave）：全建筑消耗 −1%/级，最多 −20%。
      *   【为什么不并进 isb / hallMul】那三个是「建筑/制度/奇观给的」减耗，这一个是
-     *   **轮回商店给的**——来源不同就该独立相乘，与本函数「议事厅 × 王权制 × 大交易所
+     *   **轮回商店给的**——来源不同就该独立相乘，与本函数「议事厅 × 君主制 × 大交易所
      *   × 倒置搭建」同一条乘区纪律：每条来源各守自己的定义域，谁也不踩谁。
      *   【为什么落在这里而不是 habitat.build】costOf 是面板显示与真实扣费**共用的那一份**，
      *   落在这里 ⇒ 显示的造价与扣的钱天然同源（改 habitat.build 会出现「显示不涨、实扣涨」）。
@@ -1164,7 +1165,7 @@
   /* 2026-10-23 潮汐之树：旧「矿脉税契」（mineTax，一键管三线）拆成矿工系 + 采石系两条独立轴：
    *   · minerPact（矿工系：金属 silt + 暖石 warmstone，+10%/级）
    *   · quarryPact（采石系：石头 stone，+10%/级）
-   *   ERA6 平权共治（每名鲛人 +0.1% 矿井产出）两条轴都叠加。tick / rates 共享本批函数 ⇒ 面板===结算。 */
+   *   ERA6 平等主义（每名鲛人 +0.1% 矿井产出）两条轴都叠加。tick / rates 共享本批函数 ⇒ 面板===结算。 */
   /* 硅基承续 · 心 LV2/LV3：原为矿工 / 采石工产出 +200/+300%（2026-11-17）。
    * 2026-11-18 用户拍板改为工艺乘区 ×2 / ×2.5，veilFx.jobOutMul 已停用（恒 1），
    * 故这两行只保留 perk / 政体项，veil 乘子恒等不再影响岗位产出（调用点留着避免动结算链）。 */
@@ -1345,7 +1346,7 @@
      * ⚠️ 副作用：铁/钢等加工产出也吃这 30%（globalMul 本就是「全资源产出」乘区）；若需把铁/钢排除出「职业产出」口径，
      *   改为只裹采集/职业那几行（更高改动风险），此处先按「全产出」口径落地。 */
     m *= (SB.civic && SB.civic.cardJobOutMul) ? SB.civic.cardJobOutMul(s) : 1;
-    /* ERA9 市政《分布式主权》→ 政体群星盟约（allOutMul=0.10）：所有产出 +10%。
+    /* ERA9 市政《分布式主权》→ 政体星际联邦（allOutMul=0.10）：所有产出 +10%。
      * 折叠进 globalMul ⇒ tick 与 rates 同式（面板===结算），天然覆盖全资源轴。 */
     m *= (SB.civic && SB.civic.govAllOutMul) ? SB.civic.govAllOutMul(s) : 1;
     /* ERA12《自然对数常数化》(upg_ln_constant, 2026-11-23 · spec §4)：全资源产出 +20%。
@@ -1642,6 +1643,7 @@
    *   少了它，暖壳石叠到 200 级以上时 (1-save) 变负数 ⇒ 消耗翻成产出 ⇒ 白送口粮，
    *   而且不报任何错。防御边界归防御边界，别把它读成「还剩一道 −60% 上限」。 */
   function foodUse(s) {
+    if ((s.era || 1) === 1 && SB.challenges && SB.challenges.playing(s, 'last_generation')) return 0;
     /* 农奴制（2026-09-30 封建主义卡）：每级藻场给牧场效果 +1%——
      * 乘在 foodSave 那一截上（封顶 100% 的 Math.min 照旧在外面兜底）。 */
     var serf = (SB.civic && SB.civic.serfWarmMul) ? SB.civic.serfWarmMul(s) : 1;
@@ -1649,7 +1651,7 @@
     /* 2026-10-25 用户拍板：首名族民免口粮——开局 pop=1 且藻场未建时不饿死，
      * 计费人口 = pop − 1（s.pop 由生育 s.pop++ 整数递增，Math.max 防 0/1）。 */
     return Math.max(0, s.pop - 1) * SB.CFG.FOOD_PER * (1 - save)
-      * (1 - (SB.civic ? SB.civic.govMermanFoodMul(s) : 0))   // ERA6 盟约制：鲛人食物消耗 −10%
+      * (1 - (SB.civic ? SB.civic.govMermanFoodMul(s) : 0))   // ERA6 联邦制：鲛人食物消耗 −10%
       /* 硅基承续 · 胃（2026-11-17）：食物需求 −30/50/70%（独立乘区，SPEC §7-4 新造通道）。
        * ⚠️ 乘在最后、与上面每一项都相乘，不折进 save 那个加法括号 —— 折进去会把
        *    「暖窝藻场减耗」和「器官减耗」并成一条轴，改一个会带动另一个的实际收益。 */
@@ -2188,7 +2190,7 @@
         ringDraw: 0, ringRate: 0,
         fissionStoneDraw: 0, fissionStoneRate: 0 };
     var supply = 0, rW = 1, turbineSupply = 0, pressSupply = 0, fissionSupply = 0, titancloudSupply = 0;
-    /* 平权共治的每人口热液加成覆盖所有供给源；只在汽轮机/管道上乘会漏掉 ERA7+ 的并联能源。 */
+    /* 平等主义的每人口热液加成覆盖所有供给源；只在汽轮机/管道上乘会漏掉 ERA7+ 的并联能源。 */
     var govHydroMul = SB.civic ? SB.civic.govHydroPerPop(s) : 1;
     /* 硅基承续 · 尾（2026-11-17）：「热液能产出 +50/100/150%」。乘在**全部六个供给源**上
      *   （汽轮机 / 高压热机管道 / 核热厂 / 泰坦气云 / 太阳帆 / 洁净三源），与 govHydroMul 同一覆盖范围。
@@ -3024,7 +3026,7 @@
         * (1 + (s.lvl.civichall || 0) * (SB.BLD.civicHallRatio || 0))
       + wonderBonus) * globalMul(s)
       * (SB.civic ? SB.civic.cardCivicOutMul(s) : 1)
-      * (SB.civic ? SB.civic.govCivicOutMul(s) : 1);   // ERA6 盟约制：市政产出 +10%
+      * (SB.civic ? SB.civic.govCivicOutMul(s) : 1);   // ERA6 联邦制：市政产出 +10%
     /* ERA4（2026-10-01）：历史哲学完成后，ERA1/2/3 每座奇观 +5 市政点/秒（wonderEraCivicBonus，
      * 绝对量、加在总量上、独立于乘区）。 */
     var lgC = SB.prestige ? SB.prestige.legacy() : null;
@@ -3115,7 +3117,7 @@
      *   · abbeyFaithMul——奇观「圣泰坦尼克修道院」建成时，每完成一个市政 +1%。
      * 都乘在**整段产出**上（含人口基础值），不进 faithMul（那是神庙段自己的乘区）。
      * ERA4（2026-10-01）：天赋神权卡给礁栖核心建筑每级 +10% 信仰（coreFaithMul，乘整段）；
-     *   神权治理按学术区/市政区建筑等级给绝对量加成（theoFaithBonus，加在末尾、独立于乘区）。 */
+     *   神权政体按学术区/市政区建筑等级给绝对量加成（theoFaithBonus，加在末尾、独立于乘区）。 */
     return (base * faithMul(s)
       * (1 + 0.10 * (s.perk.sacrament || 0))
       * (SB.civic && SB.civic.castleFaithMul ? SB.civic.castleFaithMul(s) : 1)
@@ -3428,7 +3430,7 @@
       /* ⚠️ 2026-10-05 用户报「政体 +1 幸福度没展示」。
        *   【根因】政体/奇观/政策卡的幸福度加成是**常驻偏移量**（进 tick 的 _gb 基线），
        *   早就加进 s.happy 了 —— 但它在 UI 上**完全不可见**：玩家只看到一个总数，
-       *   不知道其中有多少来自政体，于是「采用古典共治 ⇒ 幸福度 +1」这条收益在面板上等于不存在。
+       *   不知道其中有多少来自政体，于是「采用古典共和 ⇒ 幸福度 +1」这条收益在面板上等于不存在。
        *   【为什么要单列而不是只给总数】偏移量是**可开关的**（换政体就消失），
        *   与供需驱动的那部分性质不同。混在一个数里，玩家会以为幸福度只能靠供需爬。
        * ⚠️ 六项之和必须与 tick 里那个 `_gb` **逐项一致**（那是恒定器的基线来源）：

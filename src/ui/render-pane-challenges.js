@@ -57,6 +57,7 @@
     return id === 'waterpollution' ? 'water_pollution' : id;
   }
   function definitionText(def, field, tierIndex) {
+    if (def.text && field !== 'kind' && field !== 'tierLabel') return def.text(field, tierIndex);
     var id = definitionId(def.id), key = '', fallback = '', params = {};
     if (field === 'kind') {
       var kinds = {
@@ -209,7 +210,13 @@
 
   function progressLine(s, api, def, tier) {
     var completed = tr('ui.challenge.progress.completed', {}, '挑战已达成 · 永久奖励已生效');
+    if (s.challengeDone && s.challengeOutcome && s.challengeOutcome.failed) return tr('challenge.definition.last_generation.failed');
     if (s.challengeDone) return completed;
+    if (def.text) {
+      if (def.id === 'peaceful_day') return tr('challenge.definition.peaceful_day.panel', { n: s.crisis ? 3 - SB.war.liveCrises(s).length : 0 });
+      if (def.id === 'last_generation') return tr('challenge.definition.last_generation.panel', api.generation(s));
+      return def.text('goalText', tier);
+    }
     if (def.id === 'veil_one_way') {
       var rebirthLimit = Number(tier && tier.rebirthLimit) || 0;
       return tr('ui.challenge.progress.veil_one_way', {
@@ -492,6 +499,7 @@
       var tierCount = api.tierLimit(d.id);
       var exhausted = done >= tierCount, next = d.infiniteTiers ? done : Math.min(done, tierCount - 1);
       var selectedTierIndex = isActive ? api.normalizeTierIndex(d.id, active.tier) : next;
+      if (d.text) rule = d.text('rule', selectedTierIndex);
       var challengeName = definitionText(d, 'name', selectedTierIndex);
       var blocked = !!active && !isActive;
       /* 开启前置（2026-11-05）：只挡「还没开始」的入口；已在进行中的档不受影响，
@@ -584,6 +592,7 @@
           (typeof td.cap === 'number' && isFinite(td.cap)) ? tr('ui.challenge.tier_rule.production_penalty', {
             productionPenaltyPercent: Math.round(td.cap * 100)
           }, '') : '';
+          if (d.text) tierRule = d.text('rule', ti);
           var tierLabel = definitionText(d, 'tierLabel', ti);
           var medalNumber = d.infiniteTiers ? tierNumberText(ti + 1) : ['Ⅰ', 'Ⅱ', 'Ⅲ'][ti];
           var tierHTML = '<div class="challenge-tier' + (ti < done ? ' done' : tierActive ? (activeTimedOut ? ' active failed' : ' active') : ti === done && !blocked && !exhausted ? ' next' : '') + '">' +
@@ -702,6 +711,7 @@
   loadAchvFold();
 
   function achievementText(def, field) {
+    if (def && def.challengeId) return SB.challenges.byId(def.challengeId).text(field === 'title' ? 'name' : 'goalText');
     if (!def) return '';
     var property = field === 'title' ? 'name' : 'desc';
     var fallback = def[property] || '';

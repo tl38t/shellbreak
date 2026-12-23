@@ -391,8 +391,31 @@
       summary: '敌方国力与终末天灾逐档膨胀，击退天灾才能解锁下一档。',
       rule: '七阶敌国与终末天灾规模上限按档位 +50% / +100% / +150%…；击败终末天灾即通关本档。',
       reward: '', tiers: [{ label: '' }],
-      goal: { t: 'crisisDefeated' }, goalText: '击败终末天灾' }
+      goal: { t: 'crisisDefeated' }, goalText: '击败终末天灾' },
+    newChallenge('dark_forest', 'challengeDarkForest', 'crisisDefeated', [1, 2, 3]),
+    newChallenge('babel', 'challengeBabel', 'veil', [1, 3, 5]),
+    newChallenge('last_generation', 'challengeLastGeneration', 'dyson', [0]),
+    newChallenge('peaceful_day', 'challengePeacefulDay', 'crisisDefeated', [0])
   ];
+  function newChallenge(id, achievementKey, goal, steps) {
+    var multi = steps.length > 1, ascension = id !== 'last_generation';
+    var def = { id: id, achievementKey: achievementKey, ascension: ascension, goal: { t: goal },
+      badge: 'assets/challenges/challenge-' + id.replace(/_/g, '-') + '.webp',
+      kind: multi ? '三档终局挑战' : ascension ? '终局挑战' : '单次挑战',
+      tiers: steps.map(function (step, i) {
+        return { label: multi ? ['第一档', '第二档', '第三档'][i] : '完成挑战', step: step };
+      }),
+      text: function (field, tier) {
+        var i = Math.max(0, Math.min(steps.length - 1, tier | 0));
+        var part = field === 'goalText' || field === 'summary' ? 'goal' : field;
+        return challengeTr('challenge.definition.' + id + '.' + part,
+          { n: part === 'reward' ? (i + 1) * 10 : steps[i] }, '');
+      }
+    };
+    ['name','rule','summary','goalText','reward'].forEach(function (field) { def[field] = def.text(field, 0); });
+    def.rewards = steps.map(function (_, i) { return def.text('reward', i); });
+    return def;
+  }
   var BY_ID = {};
   for (var i = 0; i < DEFINITIONS.length; i++) BY_ID[DEFINITIONS[i].id] = DEFINITIONS[i];
 
@@ -404,7 +427,7 @@
     weapon_critique: false, totalwar_doctrine: false, raider: false, conqueror: 0,
     veil_rush: 0, veil_abyss: 0, veil_starve: 0,
     veil_nofaith: false, veil_turmoil: false, veil_cramped: 0, veil_temporal_pincer: 0, veil_eternity_moment: 0,     veil_one_way: 0, land_gold: 0,
-    dark_famine: 0, armada_flotilla: 0, eternal_crisis: 0 } }; }
+    dark_famine: 0, armada_flotilla: 0, eternal_crisis: 0, dark_forest: 0, babel: 0, last_generation: false, peaceful_day: false } }; }
   function progress(meta) {
     var c = meta && meta.challenges && meta.challenges.completed;
     return c || emptyProgress().completed;
@@ -563,7 +586,13 @@
      *    资源，不夺走；clamp 到 0 保证携带自己的屋子时也不会算错。 */
     var injectedChrono = a.id === 'veil_temporal_pincer' && t
       ? Math.max(0, Math.floor(Number(t.disabledChronoHouses) || 0)) : 0;
+    // On exit retain the selected live enemy and its damage as the ordinary crisis.
+    if (a.id === 'peaceful_day' && s.crisis) {
+      delete s.crisis.scales;
+      delete s.crisis.attacker;
+    }
     s.challenge = null;
+    if (a.id === 'dark_forest' && SB.war) SB.war.syncCampaign(s);
     s.challengeDone = false;
     s.challengeOutcome = null;
     s.challengeSeal = null;
@@ -643,6 +672,7 @@
   /* 软实力（传播文化 / 传道信仰）是否被挑战禁用（武器的批判）。war.js 的
    * executeSoftPowerAction 顶部据此拦截；UI 软实力按钮也禁用。 */
   function softPowerBlocked(s) {
+    if (playing(s, 'dark_forest')) return true;
     var a = active(s);
     return !!(a && a.id === 'weapon_critique');
   }
@@ -692,7 +722,7 @@
   /* 无尽天灾永久奖励：总军力产出 +10%/档（士兵 + 军校 + 克隆三条同源）。 */
   function militaryGrowthMul(s) {
     var done = tierDone('eternal_crisis', SB.game && SB.game.meta ? SB.game.meta() : null);
-    return 1 + 0.10 * Math.max(0, done);
+    return (1 + 0.10 * Math.max(0, done)) * (earned('peaceful_day') ? 1.3 : 1);
   }
   /* ══ 两个倍率读数，绝不可混用（2026-11-09 用户拍板 #1）═══════════════════
    * recordedMultiplier(s) ——「本局档位快照」，只依赖 s.challenge.id / tier。
@@ -819,7 +849,7 @@
   }
   function scienceCultureMul(s) {
     var done = tierDone('science', SB.game && SB.game.meta ? SB.game.meta() : null);
-    return 1 + [0, 0.5, 1, 2][done];
+    return (1 + [0, 0.5, 1, 2][done]) * (1 + earned('babel') / 10);
   }
   function warmstoneMul(s) {
     var earned = tierDone('cold', SB.game && SB.game.meta ? SB.game.meta() : null) ? 1.2 : 1;
@@ -832,7 +862,7 @@
   }
   function growthDuration(s) {
     var done = tierDone('small', SB.game && SB.game.meta ? SB.game.meta() : null);
-    return SB.CFG.GROW_NEED * (done ? 0.5 : 1);
+    return SB.CFG.GROW_NEED * (done ? 0.5 : 1) / (earned('last_generation') ? 1.5 : 1);
   }
   /* 起始人口：小国寡民 +3、水体污染 +2（两项都通过则叠加）。
    * ⚠️ 征服者奖励已改为「敌国规模上限 −5/−10/−15%」（永久全局乘区，见 enemyScaleCapMul），
@@ -913,6 +943,12 @@
   function award(s, meta, veilDone) {
     var ch = s && s.challenge, d = ch && BY_ID[ch.id];
     if (!d || !d.goal || s.challengeDone) return null;
+    if (ch.id === 'last_generation' && !s.pop && ch.awakened >= 100) {
+      s.challengeDone = true;
+      s.challengeOutcome = { id: ch.id, name: d.text('name'), failed: true, tier: 0, label: challengeDisplayText(d, 'tierLabel', 0) };
+      SB.game.log(challengeTr('challenge.definition.last_generation.failed', {}, ''));
+      return null;
+    }
     /* 限时 goal 型（星海竞速）：超时即本档失败 —— 不发奖、不写账本、不上榜、不弹完成面板。
      * ⚠️ 破壳型的超时在 resolveRun 里判（d.id === 'speedrun'），goal 型根本不走那段；
      *    少了这一行，超时后 goalMet(dyson) 仍可能成立 ⇒ 玩家超时通关照样领奖。
@@ -1031,7 +1067,7 @@
     return null;
   }
   function rewardFor(d, tier) {
-    if (d.infiniteTiers) return challengeDisplayText(d, 'reward', tier);
+    if (d.text || d.infiniteTiers) return challengeDisplayText(d, 'reward', tier);
     return d.tiers.length === 1 ? d.reward : d.rewards[tier];
   }
   function elapsedSeconds(s) {
@@ -1253,7 +1289,7 @@
           ? challengeTr('ui.challenge.tier_rule.production_penalty', {
               productionPenaltyPercent: Math.round(t.cap * 100)
             }, '本轮全产出 -' + Math.round(t.cap * 100) + '%')
-          : challengeDisplayText(d, 'rule');
+          : challengeDisplayText(d, 'rule', tier);
     var prereqLine = prereqText(id, meta);
     var challengeName = challengeDisplayText(d, 'name', tier);
     var tierName = challengeDisplayText(d, 'tierLabel', tier);
@@ -1371,7 +1407,46 @@
     return { id: d.id, name: d.name, tier: tier, label: challengeDisplayText(d, 'tierLabel', tier), reward: rewardFor(d, tier) };
   }
 
+  function playing(s, id) { var a = active(s); return !!(a && a.id === id); }
+  function earned(id) { return tierDone(id, SB.game && SB.game.meta ? SB.game.meta() : null); }
+  function exposure(s) {
+    if (!playing(s, 'dark_forest')) return null;
+    function count(obj) { return Object.keys(obj || {}).filter(function (k) { return !!obj[k]; }).length; }
+    var a = count(s.techs), b = count(s.wonders), step = activeTier(s).step;
+    return { a: a, b: b, x: a * step, y: b * step };
+  }
+  function babel(s) {
+    var c = playing(s, 'babel') && SB.game.meta().activeAscensionChallenge;
+    return c && c.id === 'babel' ? c : null;
+  }
+  function recordStudy(s, key, spent) {
+    var c = babel(s);
+    if (c && spent > 0) c[key] = (c[key] || 0) + 1;
+  }
+  function babelCost(s, key) {
+    var c = babel(s);
+    return c ? 1 + (c[key] || 0) * activeTier(s).step / 100 : 1;
+  }
+  function generation(s) {
+    if (!playing(s, 'last_generation')) return null;
+    var batches = [10,20,30,45,60,80,100], used = s.challenge.awakened || 10;
+    var i = Math.min(6, Math.max(0, (s.era || 1) - 1));
+    while (i < 6 && (batches[i] < used || (!s.pop && batches[i] === used))) i++;
+    var ready = batches[i] - used;
+    return { a: s.pop, b: ready, c: 100 - batches[i], d: used - s.pop,
+      e: i < 6 ? 'ERA ' + (i + 2) : '—', available: Math.max(0, Math.min(ready, SB.economy.popCap(s) - s.pop)) };
+  }
+  function wake(s, n) {
+    var g = generation(s);
+    if (!g || !Number.isInteger(n) || n < 1 || n > g.available) return false;
+    s.challenge.awakened += n;
+    s.pop += n;
+    s.peak = Math.max(s.peak, s.pop);
+    return true;
+  }
   SB.challenges = {
+    playing: playing, earned: earned, exposure: exposure, babel: babel, babelCost: babelCost,
+    recordStudy: recordStudy, generation: generation, wake: wake,
     list: function () { return DEFINITIONS; }, byId: function (id) { return BY_ID[id] || null; },
     progress: progress, tierDone: tierDone, completedCount: completedCount,
     tierLimit: tierLimit, tierAt: tierAt, normalizeTierIndex: normalizeTierIndex,

@@ -107,6 +107,10 @@
     { key: 'challengeArmadaFlotilla', challengeAchievement: true, steamApiName: 'SHELLBREAK_CHALLENGE_ARMADA_FLOTILLA', name: '殖民船：一款后泰拉角色扮演游戏', icon: 'assets/challenges/challenge-armada-flotilla-illustrated.webp',
       desc: '在一个飞升周期里建成 30 座恒星际移民船团——代价是每一座都比别人贵得多。' },
     /* 无尽天灾（2026-12-06）：无限档飞升挑战，平台 ID 暂不建，只记本地账本 + Steam API Name。 */
+    { key: 'challengeDarkForest', challengeId: 'dark_forest', challengeAchievement: true, steamApiName: 'SHELLBREAK_CHALLENGE_DARK_FOREST', icon: 'assets/challenges/challenge-dark-forest-badge.webp' },
+    { key: 'challengeBabel', challengeId: 'babel', challengeAchievement: true, steamApiName: 'SHELLBREAK_CHALLENGE_BABEL', icon: 'assets/challenges/challenge-babel-badge.webp' },
+    { key: 'challengeLastGeneration', challengeId: 'last_generation', challengeAchievement: true, steamApiName: 'SHELLBREAK_CHALLENGE_LAST_GENERATION', icon: 'assets/challenges/challenge-last-generation-badge.webp' },
+    { key: 'challengePeacefulDay', challengeId: 'peaceful_day', challengeAchievement: true, steamApiName: 'SHELLBREAK_CHALLENGE_PEACEFUL_DAY', icon: 'assets/challenges/challenge-peaceful-day-badge.webp' },
     { key: 'challengeEternalCrisis', challengeAchievement: true, steamApiName: 'SHELLBREAK_CHALLENGE_ETERNAL_CRISIS', name: '无尽天灾', icon: 'assets/challenges/challenge-eternal-crisis-illustrated.webp',
       desc: '在敌方国力逐档膨胀的终末天灾中取得胜利，并把这份军备红利带到下一个轮回。' },
     { key: 'starComplete', steamApiName: 'SHELLBREAK_STAR_COMPLETE', name: '太空时代', icon: 'assets/achievements/achv-star-complete-badge.webp',

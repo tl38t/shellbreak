@@ -31,7 +31,16 @@
      * 【为什么用 id 而不是整块重画】renderPanes 只在切页/置脏时跑，
      * 每帧的 renderTick 不碰 pane 的 innerHTML——这行要是拼死在字符串里就永远不会动
      * （实测：数字定格、条纹丝不动，刷新页面才更新）。于是挂 id，paintGrow 每帧只改这三处。 */
-    h += '<div class="row folk-growth"><div><div class="nm" id="growNm"></div>' +
+    var g = SB.challenges.generation(s);
+    if (g) {
+      h += '<div class="row"><div><div class="nm">' + tr('challenge.definition.last_generation.panel', g) + '</div>';
+      [1,5,g.available].forEach(function (n, index, list) {
+        if (n > 0 && list.indexOf(n) === index)
+          h += '<button type="button" class="btn buy" data-wake="' + n + '"' + (n > g.available ? ' disabled' : '') + '>' +
+            tr('challenge.definition.last_generation.wake', { n: n }) + '</button>';
+      });
+      h += '</div></div>';
+    } else h += '<div class="row folk-growth"><div><div class="nm" id="growNm"></div>' +
       '<div class="gbar"><i id="growFill" style="width:0%"></i></div>' +
       '<div class="ds" id="growWhy"></div></div></div>';
     h += '</div>';

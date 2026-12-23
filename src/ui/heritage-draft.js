@@ -195,7 +195,8 @@
       stage: (typeof d.stage === 'number' && d.stage >= 1 && d.stage <= 8) ? d.stage : 1,
       gold: d.gold === true,
       options: opts, pendingIndex: 0, pendingCount: pend.length,
-      rerolls: m ? Math.max(0, Math.floor(Number(m.heritageRerolls) || 0)) : 0
+      rerolls: m ? (d.gold && h.goldReroll && h.goldReroll(d) ? 1 : 0) +
+        Math.max(0, Math.floor(Number(m.heritageRerolls) || 0)) : 0
     };
     openState = true;
     render(current);

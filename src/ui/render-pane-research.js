@@ -1007,6 +1007,15 @@
     return h + '</div>';
   }
 
+  function babelPanel(s) {
+    var c = SB.challenges.babel(s);
+    if (!c) return '';
+    var a = c.paidTech || 0, b = c.paidCivic || 0, step = SB.challenges.byId(c.id).tiers[c.tier].step;
+    return '<div class="warnbox">' + SB.i18n.t('challenge.definition.babel.panel', {
+      a: a, b: b, x: a * step, y: b * step, m: SB.challenges.babelCost(s, 'paidTech').toFixed(2),
+      k: SB.challenges.babelCost(s, 'paidCivic').toFixed(2)
+    }) + '</div>';
+  }
   function paneTech() {
     var s = res();
     /* 门与 tab 的灰读同一份派生值（SB.tech.panelOpen），不在这里另算一次。 */
@@ -1015,7 +1024,7 @@
     /* techViewEra 存 0 时，首次打开默认选当前纪元。 */
     if (!(techViewEra >= 1 && techViewEra <= (SB.ERAS || []).length)) techViewEra = era;
 
-    var h = autoResearchSwitch('tech') + eraNav(s, era);
+    var h = babelPanel(s) + autoResearchSwitch('tech') + eraNav(s, era);
     h += techTree(s);
     h += '<div class="note">' + tr('research.technology.explanation.note', null,
       '尤里卡只「揭示」节点本身，不折算研究进度（设计已定）。研究是即时扣费：科技够了点一下就掌握，没有队列。') + '</div>';
@@ -1069,7 +1078,7 @@
       '" data-civic-view="government" aria-pressed="' + (civicView === 'government') + '">' + tr('civic.subtab.government', null, '政体') + govHint + '</button>' +
       '<button type="button" class="subtab' + (civicView === 'tree' ? ' on' : '') +
       '" data-civic-view="tree" aria-pressed="' + (civicView === 'tree') + '">' + tr('civic.subtab.tree', null, '市政树') + treeHint + '</button></div>';
-    return h + autoResearchSwitch('civic') + (civicView === 'tree'
+    return babelPanel(s) + h + autoResearchSwitch('civic') + (civicView === 'tree'
       ? '<div class="subtab-panel civic-tree-panel">' + civicTree(s) + '</div>'
       : '<div class="subtab-panel civic-government-panel">' + paneCivicGov(s) + paneCivicSlot(s) + '</div>');
   }
@@ -1714,7 +1723,7 @@
     /* ⚠️ 2026-10-06 城堡「真升级」：注脚里这座建筑在买下 `upg_castle` 之后**改叫城堡**，
      *   等级是同一个 `coreLvl`（= lvl.hall）。切名判据与建筑行那处同源（同一个 upgrades 键）。 */
     var coreName = (s.upgrades && s.upgrades.upg_castle) ? '城堡' : '议事厅';
-    /* ERA6（2026-10-12）：采用三个新政体之一 ⇒ 城堡随政体更名（圣座居所/众生大厅/共鸣议事堂）。 */
+    /* ERA6（2026-10-12）：采用三个新政体之一 ⇒ 城堡随政体更名（圣座居所/人民大厅/国会）。 */
     if (SB.civic && SB.civic.castleDisplayName) {
       var castleOverride = SB.civic.castleDisplayName(s);
       if (castleOverride) coreName = castleOverride;
@@ -1722,8 +1731,8 @@
     var hallName = coreName === '议事厅' ? tr('building.hall.name', null, coreName)
       : coreName === '城堡' ? tr('building.upgrade.name.castle', null, coreName)
       : coreName === '圣座居所' ? tr('civic.government.castle.seat_of_holy_see', null, coreName)
-      : coreName === '众生大厅' ? tr('civic.government.castle.peoples_hall', null, coreName)
-      : coreName === '共鸣议事堂' ? tr('civic.government.castle.parliament', null, coreName) : coreName;
+      : coreName === '人民大厅' ? tr('civic.government.castle.peoples_hall', null, coreName)
+      : coreName === '国会' ? tr('civic.government.castle.parliament', null, coreName) : coreName;
     /* 计数单位（2026-11-09）：rate 与科技页 sci 同源。存量已经走 fmtAmt，只补速率。 */
     var culRateTxt = SB.economy.fmtAbbr(rate, rate.toFixed(2));
     return tr('civic.points.rate_breakdown', {

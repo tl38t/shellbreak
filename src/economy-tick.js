@@ -537,7 +537,7 @@
      * ⚠️ 无贸易产能（商人=0）⇒ 民生轴中性（H=0 安定），不惩罚——与「神学前信仰不生效」同源：
      *    贸易系统不存在时，幸福度不应凭空扣全产。 */
     {
-      /* 政体（2026-09-29）：少数共治 +20% 奢侈品产出。与马具 toolMul **独立相乘**
+      /* 政体（2026-09-29）：寡头统治 +20% 奢侈品产出。与马具 toolMul **独立相乘**
        * （工具是职业乘区、政体是制度乘区），且**不含 happyMul**（防自激，见 happyMul 注）。 */
       /* ERA4（2026-09-30）：奇观「王国大交易所」的幸福度 +1 —— 与政体那条**同一类**：
        *    它是**常驻偏移量**，必须一并剥掉再算机制值，否则每帧累进 ⇒ 幸福度无限上漂。
@@ -611,7 +611,7 @@
     if (s.res.kelp < 0) {
       s.res.kelp = 0;
       s.famine += dt / 0.1; // 保持旧口径：60 个 0.1 秒步长后饿死
-      if (s.famine >= 60 && s.pop > 1) {
+      if (s.famine >= 60 && s.pop > (SB.challenges && SB.challenges.playing(s, 'last_generation') ? 0 : 1)) {
         s.pop--; s.famine = 0; s.famineDeaths++;
         SB.folk.reconcile(s);   // 减员后超额职业位退回闲置池
         SB.folk.reconcileRobot(s);   // B7：robotbay 降级后机器人超额退回（防御性）
@@ -627,7 +627,7 @@
      * 现在住满即停，原因由 UI 写出来（旧版拆硬墙怕的是「原因读不出来」，不是墙本身）。
      * ⚠️ 停摆时把 _grow 归零（不攒进度）：否则「盖好住房那一瞬间白送一个人」，
      *   而且玩家能卡准——先攒满进度条再点建造。归零也让 UI 的「停摆」态名副其实。 */
-    if (!isFull(s) && s.res.kelp > SB.CFG.GROW_KEEP) {
+    if (!isFull(s) && !(SB.challenges && SB.challenges.playing(s, 'last_generation')) && s.res.kelp > SB.CFG.GROW_KEEP) {
       s._grow += dt;
       var growNeed = SB.economy ? SB.economy.growthDuration(s) : SB.CFG.GROW_NEED;
       if (s._grow >= growNeed) { s._grow = 0; s.pop++; if (emit) emit(tr('ui.log.population.birth', null, '生育：一名族民降生。')); }
@@ -670,7 +670,7 @@
        *    economy.js 第 54 行那条「随机源走 SB.rng 而不裸调 Math.random」的纪律
        *    一直**只有注释没有实现**，缺的就是这一句。补上后模拟可复现；
        *    生产侧没有 SB.rng 时仍走 Math.random，玩家看到的随机性一点没变。 */
-      if (s.pop > 1 && risk > 0 && (SB.rng ? SB.rng() : Math.random()) < risk) {
+      if (s.pop > (SB.challenges && SB.challenges.playing(s, 'last_generation') ? 0 : 1) && risk > 0 && (SB.rng ? SB.rng() : Math.random()) < risk) {
         s.pop--; s.frostDeaths++;
         SB.folk.reconcile(s);   // 减员后超额职业位退回闲置池
         SB.folk.reconcileRobot(s);   // B7：robotbay 降级后机器人超额退回（防御性）
@@ -686,7 +686,7 @@
      *   同 `1−(1−p)^dt` 折算，所以步长怎么变人口损失口径都不变）。
      * ⚠️ 每 tick 对**整个人口**只掷一次、最多死 1 人（用户定案 Q）：概率**不乘人口数**。
      *   写成 `pop × p` 会让 30 人时死亡率 30 倍，玩家读到的是「一秒钟全灭」。
-     * ⚠️ 顺序：排在冻伤之后。两条死亡线都改 s.pop、都自带 `s.pop > 1` 守卫，
+     * ⚠️ 顺序：排在冻伤之后。两条死亡线都改 s.pop、常规周目保留最后一人，
      *   顺序本身不影响结果，但**写死**才不会以后插入新死亡源时被悄悄改序。
      * ⚠️ emit 签名两种：tick 的 emit(msg) 单参；离线那个是 emit(msg, at)。pollutionRollDeath
      *   用 `arguments` 判 at，所以这里只传两个参数是对的。 */

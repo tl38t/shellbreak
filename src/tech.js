@@ -418,7 +418,14 @@
     return need;
   }
 
+  function generationGate(s, c) {
+    if (!c || !SB.challenges || !SB.challenges.playing(s, 'last_generation')) return c;
+    if (c.t === 'job' || c.t === 'rate')
+      return Object.assign({}, c, { n: c.t === 'job' ? Math.max(1, Math.ceil(c.n / 2)) : c.n / 2 });
+    return c;
+  }
   function condMet(s, c) {
+    c = generationGate(s, c);
     if (!c) return true;
     if ((c.t === 'gov' || c.t === 'govWildSlots' || c.t === 'govId')
         && SB.challenges && SB.challenges.bypassGovernmentGates && SB.challenges.bypassGovernmentGates(s)) return true;
@@ -442,7 +449,7 @@
         var _rt = ratesForCond(s);
         return !!_rt && (_rt[c.r] || 0) >= c.n;
       }
-      case 'pop': return !!(SB.challenges && SB.challenges.ignorePopulationGates(s)) || s.pop >= c.n;
+      case 'pop': return !!(SB.challenges && (SB.challenges.playing(s, 'last_generation') || SB.challenges.ignorePopulationGates(s))) || s.pop >= c.n;
       case 'job': return !!(SB.challenges && SB.challenges.ignorePopulationGates(s)) || (s.jobs[c.j] || 0) >= c.n;
       case 'techs': return techCount(s) >= c.n;
       /* `tech` —— **是否已掌握某一项具体科技**（2026-09-27 为市政的鼓舞条件新加）。
@@ -493,7 +500,7 @@
       /* ERA12《星海边疆》：天灾系统的击败标记由 war.js 维护。 */
       case 'cataclysm': {
         var crisis = SB.war && SB.war.crisisOf ? SB.war.crisisOf(s) : null;
-        return !!(crisis && crisis.defeated === true);
+        return !!crisis && (c.n === 75 ? SB.war.remainingPercent(s) <= 75 : crisis.defeated === true);
       }
       /* 升维隐藏前置：建成现实透孔仪后累计飞升 10 次；进度由 state.js 单源计算。 */
       case 'ascendReady': {
@@ -526,7 +533,7 @@
         return !!(s.gov && _gw && _gwt >= (c.n || 7));
       }
       /* `govId` —— **采用某条特定政体**（ERA9 市政《繁荣一统》《共同命运》《神圣之路》的鼓舞
-       *   「使用政体：群星盟约 / 星海共融体 / 寰宇教会」）。与 `gov`/`govWildSlots`（只比槽位数）不是一回事：
+       *   「使用政体：星际联邦 / 星海共同体 / 寰宇教会」）。与 `gov`/`govWildSlots`（只比槽位数）不是一回事：
        *   这里比政体 id 本身。采用即成立，没采用 = 0。 */
       case 'govId': {
         var _gid = (SB.civic && SB.civic.govById) ? SB.civic.govById(c.id) : null;
@@ -664,6 +671,7 @@
 
   // 给 UI 用的「还差多少」文案。返回 null 表示已达成。
   function condShortZh(s, c) {
+    c = generationGate(s, c);
     if (!c || c.t === 'default') return null;
     if ((c.t === 'gov' || c.t === 'govWildSlots' || c.t === 'govId')
         && SB.challenges && SB.challenges.bypassGovernmentGates && SB.challenges.bypassGovernmentGates(s))
@@ -695,6 +703,7 @@
         return { txt: rateName(c.r) + ' ' + r.toFixed(2) + ' / 秒 · 需 ' + c.n, now: r, need: c.n };
       }
       case 'pop':
+        if (SB.challenges && SB.challenges.playing(s, 'last_generation')) return null;
         if (SB.challenges && SB.challenges.ignorePopulationGates(s)) return null;
         return { txt: '人口 ' + s.pop + ' / ' + c.n, now: s.pop, need: c.n };
       /* ⚠️ 2026-10-04：原写死「匠人」是**显示 bug** —— job 型条件现存两处都不指匠人
@@ -730,6 +739,10 @@
       }
       case 'cataclysm': {
         var crisis = SB.war && SB.war.crisisOf ? SB.war.crisisOf(s) : null;
+        if (c.n === 75) {
+          var remaining = SB.war.remainingPercent(s);
+          return { txt: '≤ 75% · ' + remaining.toFixed(2) + '%', now: 100 - remaining, need: 25 };
+        }
         var defeated = crisis && crisis.defeated === true ? 1 : 0;
         return { txt: tr('tech.condition.progress.cataclysm_defeated', { current: defeated, required: 1 },
           '击败终末天灾 ' + defeated + '/1'), now: defeated, need: 1 };
@@ -787,14 +800,14 @@
         var _g2 = (SB.civic && SB.civic.govById) ? SB.civic.govById(s.gov) : null;
         var _gt2 = 0; if (_g2 && _g2.slots) for (var _gk2 in _g2.slots) _gt2 += _g2.slots[_gk2];
         var _ok = !!(s.gov && _g2 && _gt2 >= (c.wild || 3));
-        return { txt: _ok ? '已启用三槽政体' : '需启用三槽政体（独裁/寡头/古典共治）', now: _ok ? 1 : 0, need: 1 };
+        return { txt: _ok ? '已启用三槽政体' : '需启用三槽政体（独裁/寡头/古典共和）', now: _ok ? 1 : 0, need: 1 };
       }
       /* govWildSlots / anyWonders 的「还差多少」，与 condMet 同口径。 */
       case 'govWildSlots': {
         var _gw2 = (SB.civic && SB.civic.govById) ? SB.civic.govById(s.gov) : null;
         var _cur = 0; if (_gw2 && _gw2.slots) for (var _gwk2 in _gw2.slots) _cur += _gw2.slots[_gwk2];
         var _need = c.n || 7;
-        return { txt: _cur >= _need ? '已启用 ' + _need + ' 槽政体' : '需启用 ' + _need + ' 槽政体（圣座国/平权共治/盟约制）', now: _cur, need: _need };
+        return { txt: _cur >= _need ? '已启用 ' + _need + ' 槽政体' : '需启用 ' + _need + ' 槽政体（教权国/平等主义/联邦制）', now: _cur, need: _need };
       }
       case 'govId': {
         var _gid2 = (SB.civic && SB.civic.govById) ? SB.civic.govById(c.id) : null;
@@ -910,6 +923,7 @@
 
   function condShort(s, c) {
     var old = condShortZh(s, c);
+    if (c && c.t === 'cataclysm' && c.n === 75) return old;
     if (!old || !translatedLocaleEnabled() || !c) return old;
     var key = '', params = {}, now = old.now, need = old.need, txt;
     switch (c.t) {
@@ -1397,6 +1411,7 @@
     return t.cost * Math.pow(t.costRatio || 1, level) * (1 - disc) * challengeMul
       * (SB.faith && SB.faith.techCostMul ? SB.faith.techCostMul(s) : 1)
       * (SB.voidFx && SB.voidFx.domainTechCostMul ? SB.voidFx.domainTechCostMul() : 1)
+      * (SB.challenges ? SB.challenges.babelCost(s, 'paidCivic') : 1)
       * (SB.wonder && SB.wonder.researchCostMul ? SB.wonder.researchCostMul(s) : 1);
   }
 
@@ -1405,7 +1420,9 @@
     if (!canStudy(s, id)) return false;
     var t = byId(id);
     var oldLevel = techLevel(s, id);
-    s.res.science -= researchCost(s, t);
+    var paidPoints = researchCost(s, t);
+    s.res.science -= paidPoints;
+    if (SB.challenges) SB.challenges.recordStudy(s, 'paidTech', paidPoints);
     /* 额外资源造价（2026-11-02）：按 canStudy 已校验过的同一张表实扣。
      * ⚠️ 用 addRes 的负数版还是直扣？——直扣，与上面 science 同一种写法；
      *   这些资源没有「累计产出」账本（got）语义，不该记进累计。 */
@@ -1771,6 +1788,8 @@
     return '';
   }
   function condText(c, s) {
+    if (c && c.t === 'cataclysm' && c.n === 75) return SB.i18n.t('ui.crisis.scale.title') + ' ≤ 75%';
+    c = generationGate(s, c);
     var old = condTextZh(c, s);
     if (!old || !translatedLocaleEnabled() || !c) return old;
     if ((c.t === 'pathOpened' && c.id) || c.t === 'armadaAscension'

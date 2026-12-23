@@ -2402,6 +2402,8 @@
    * 「上限不是 2 吗，怎么会有七个人」）。现在住满 = 停摆，住房是人口线唯一的闸门。
    * ⚠️ 于是这里要显式写出「缺住房」，否则玩家看到人数不动只会以为卡死了。 */
   function growState(s) {
+    var generation = SB.challenges && SB.challenges.generation(s);
+    if (generation) return { blocked: true, txt: SB.i18n.t('challenge.definition.last_generation.panel', generation) };
     /* ⚠️ 判据顺序 = 优先级：**住房在前，口粮在后**（2026-09-26 修正）。
      *   两者都能让生育停摆，但性质不同：住房住满是**硬墙**（藻食再多也不生），
      *   口粮只是**缺粮**（补上就能生）。开局正好同时命中两条（上限 1、藻食 0），
@@ -2503,7 +2505,7 @@
     var theologyStatus = tr(SB.prestige.qualified(s)
       ? 'ui.render.render_challenge_notice.theology_requirement_met'
       : 'ui.render.render_challenge_notice.theology_requirement_pending');
-    if (displayText) rule = displayText(def, 'rule') || displayText(def, 'summary');
+    if (displayText) rule = displayText(def, 'rule', active.tier) || displayText(def, 'summary');
     if (active.id === 'science') {
       var scribeName = SB.folk.jobName(s, 'scribe');
       rule = tr('challenge.notice.science.rule', { scribeJob: scribeName, jobCap: cap });

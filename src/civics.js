@@ -21,7 +21,7 @@
  *   必须有取舍，换卡收费才不是收了个寂寞。
  * · 树形：《法典》无 cost、无鼓舞，是根；《技艺》《神秘主义》《乡镇集会》都以它为前置，
  *   「珊瑚培育」挂在《技艺》下。新增支线不作为后续市政的前置，避免锁住主树。
- * · 政体：酋邦制（法典自带）+ 独裁/寡头/古典共治（由《政治哲学》解锁，三选一采用）。
+ * · 政体：酋邦制（法典自带）+ 独裁/寡头/古典共和（由《政治哲学》解锁，三选一采用）。
  *   换政体机制（统一 1/5 收费、越权拦截、槽位配方）已落地，三种新政体立即生效，无需返工。
  */
 (function (root) {
@@ -219,7 +219,7 @@
     card_no_god_here: 'libraryMul',
     /* ERA5（2026-10-02）：政治经济学卡——歌剧院的官员市政点乘区 ×2.5（theaterMul）。 */
     card_political_econ: 'theaterMul',
-    /* ERA9（2026-10-20）：星海枢政院卡**同时**给两个乘区（广场市政 ×4 + 歌剧院官员市政 ×4）。
+    /* ERA9（2026-10-20）：联邦枢密院卡**同时**给两个乘区（广场市政 ×4 + 歌剧院官员市政 ×4）。
      * ⚠️ 这是本表唯一一张「一卡两乘区」的卡：原表强制一卡一字段（见 mulOfField 上方注：
      *   「squareMul 只乘带 squareMul 字段的卡」），单字段会让其中一个乘区**静默为 1**。
      *   故值允许数组，mulOfField 按请求的 field 逐项匹配，两区各自独立相乘互不串扰。 */
@@ -232,7 +232,7 @@
     if (!cd) return 1;                           // 装了一张不存在的卡：当没有，别让 NaN 往下走
     var f = MUL_FIELD[cardId];
     if (!f) return 1;
-    /* 与 mulOfField 同构：值可为单字段或字段数组（ERA9 星海枢政院一卡两乘区）。
+    /* 与 mulOfField 同构：值可为单字段或字段数组（ERA9 联邦枢密院一卡两乘区）。
      * 单卡语义下取第一个真正有数值的字段（缺失该字段的卡退化成 1，不产生 NaN）。 */
     var fl = (typeof f === 'string') ? [f] : f;
     for (var i = 0; i < fl.length; i++)
@@ -249,7 +249,7 @@
       id = arr[i]; if (!cardEffective(s, id)) continue;
       var _f = MUL_FIELD[id];
       if (!_f) continue;
-      /* 一卡可带多个乘区字段（ERA9 星海枢政院：squareMul + theaterMul）。
+      /* 一卡可带多个乘区字段（ERA9 联邦枢密院：squareMul + theaterMul）。
        * 值是字符串还是数组都要认：只有请求的 field 命中才乘，两区不互相串。 */
       var _fl = (typeof _f === 'string') ? [_f] : _f;
       if (_fl.indexOf(field) >= 0) {
@@ -335,7 +335,7 @@
   /* ── ERA4（2026-10-01 用户设计稿）· 各动态效果读数 ──
    * 统一纪律：只读 s.cards / s.gov / s.civics，没装/没采用 = 返回基准值（1 或 0），绝不污染产线。
    * 与 castleFaithMul / serfKelpMul 同构。 */
-  /* 商贸同盟：幸福度消耗 −30%（happyConsumeMul 0.7）。economy.happyBurn 读。 */
+  /* 商人共和国：幸福度消耗 −30%（happyConsumeMul 0.7）。economy.happyBurn 读。 */
   function govHappyConsumeMul(s) {
     var g = govById(s.gov);
     return (g && typeof g.happyConsumeMul === 'number') ? g.happyConsumeMul : 1;
@@ -447,8 +447,8 @@
     for (i = 0; i < arr.length; i++) o += cardHappyOffsetFor(s, arr[i]);
     return o;
   }
-  /* 神权治理：每级学术区建筑 +1 信仰、每级市政区建筑 +0.5 信仰（加在人口基础产出之上）。
-   * 仅当采用神权治理时生效。返回**绝对量**（与 FAITH_PER_POP 同单位，信仰/秒）。 */
+  /* 神权政体：每级学术区建筑 +1 信仰、每级市政区建筑 +0.5 信仰（加在人口基础产出之上）。
+   * 仅当采用神权政体时生效。返回**绝对量**（与 FAITH_PER_POP 同单位，信仰/秒）。 */
   function theoFaithBonus(s) {
     var g = govById(s.gov);
     var perAcademy = (g && typeof g.faithPerAcademy === 'number' ? g.faithPerAcademy : 0) + govPassiveCardSum(s, 'faithPerAcademy');
@@ -720,7 +720,7 @@
     }
     return 0;
   }
-  /* 圣座国：所有建筑每级 +1 信仰/秒（绝对量，加在 faithRate 末尾）。仅采用该政体时生效。 */
+  /* 教权国：所有建筑每级 +1 信仰/秒（绝对量，加在 faithRate 末尾）。仅采用该政体时生效。 */
   function faithPerBuildingBonus(s) {
     var g = govById(s.gov);
     var per = (g && typeof g.faithPerBuilding === 'number' ? g.faithPerBuilding : 0) + govPassiveCardSum(s, 'faithPerBuilding');
@@ -730,23 +730,23 @@
       lv += (s.lvl[SB.BUILDINGS[_i].id] || 0);
     return lv * per;
   }
-  /* 平权共治：每名鲛人 +0.1% 工坊效率（加法乘区，叠进 govCraftRatio）。 */
+  /* 平等主义：每名鲛人 +0.1% 工坊效率（加法乘区，叠进 govCraftRatio）。 */
   function govCraftPerPop(s) {
     var g = govById(s.gov);
     return (g && typeof g.craftPerPop === 'number') ? g.craftPerPop * (s.pop || 0) : 0;
   }
-  /* 平权共治：每名鲛人 +0.1% 热液能产出（乘在 hydroAlloc 的 supply 上，返回乘区基准 1）。 */
+  /* 平等主义：每名鲛人 +0.1% 热液能产出（乘在 hydroAlloc 的 supply 上，返回乘区基准 1）。 */
   function govHydroPerPop(s) {
     var g = govById(s.gov);
     return 1 + ((g && typeof g.hydroPerPop === 'number' ? g.hydroPerPop : 0) + govPassiveCardSum(s, 'hydroPerPop')) * (s.pop || 0);
   }
-  /* 平权共治：每名鲛人 +0.1% 矿井产出（叠进 mineTaxMul，tick/rates 同源，返回乘区基准 1）。 */
+  /* 平等主义：每名鲛人 +0.1% 矿井产出（叠进 mineTaxMul，tick/rates 同源，返回乘区基准 1）。 */
   function govMinePerPop(s) {
     var g = govById(s.gov);
     var m = ((g && typeof g.minePerPop === 'number' ? g.minePerPop : 0) + govPassiveCardSum(s, 'minePerPop')) * (s.pop || 0);
     return 1 + m;
   }
-  /* 盟约制：科技/市政产出 +10%（乘区，与 cardOutMul 同乘区相乘返回基准 1）。 */
+  /* 联邦制：科技/市政产出 +10%（乘区，与 cardOutMul 同乘区相乘返回基准 1）。 */
   function govCivicOutMul(s) {
     var g = govById(s.gov);
     return (g && typeof g.civicOutMul === 'number') ? g.civicOutMul : 1;
@@ -755,7 +755,7 @@
     var g = govById(s.gov);
     return (g && typeof g.sciOutMul === 'number') ? g.sciOutMul : 1;
   }
-  /* 盟约制：鲛人食物消耗 −10%（返回减耗比例，foodUse 乘以 (1 − 此值)）。 */
+  /* 联邦制：鲛人食物消耗 −10%（返回减耗比例，foodUse 乘以 (1 − 此值)）。 */
   function govMermanFoodMul(s) {
     var g = govById(s.gov);
     var keep = 1 - (g && typeof g.mermanFoodMul === 'number' ? g.mermanFoodMul : 0);
@@ -1113,6 +1113,7 @@
     return (c && c.cost || 0) * mul
       * (SB.faith && SB.faith.civicCostMul ? SB.faith.civicCostMul(s) : 1)
       * (SB.voidFx && SB.voidFx.domainCivicCostMul ? SB.voidFx.domainCivicCostMul() : 1)
+      * (SB.challenges ? SB.challenges.babelCost(s, 'paidTech') : 1)
       * (SB.wonder && SB.wonder.researchCostMul ? SB.wonder.researchCostMul(s) : 1);
   }
   /* 返回 null 表示可以研究，否则返回「为什么不行」——这句会挂成灰按钮的 title。 */
@@ -1156,7 +1157,9 @@
   function research(s, id, emit) {
     if (!canResearch(s, id)) return false;
     var c = byId(id);
-    s.res.culture -= researchCost(s, c);
+    var paidPoints = researchCost(s, c);
+    s.res.culture -= paidPoints;
+    if (SB.challenges) SB.challenges.recordStudy(s, 'paidCivic', paidPoints);
     s.civics[id] = 1;
     if (id === 'military_training' && SB.war && SB.war.syncCampaign) SB.war.syncCampaign(s);
     /* 2026-10-26 排行榜「最快虚境飞升」：research 已防重采（s.civics[id] 已置位即 return），
@@ -1264,7 +1267,7 @@
     for (var i = 0; i < CIVICS.length; i++) {
       var c = CIVICS[i];
       /* ⚠️ 单值 `gov` 与复数 `govs` 都认：一个市政解锁一条政体（法典→酋邦制）
-       *    或多条政体（政治哲学→独裁/寡头/古典共治）。没解锁 = false，setGov 会拦。 */
+       *    或多条政体（政治哲学→独裁/寡头/古典共和）。没解锁 = false，setGov 会拦。 */
       if (c.gov === id) return !!(s.civics && s.civics[c.id]);
       if (c.govs && c.govs.indexOf(id) >= 0) return !!(s.civics && s.civics[c.id]);
     }
@@ -1299,7 +1302,7 @@
   }
   function govLuxuryMul(s)  { var g = govById(s.gov); return (g && typeof g.luxuryMul === 'number' ? g.luxuryMul : 1) * cardFieldMul(s, 'luxuryMul'); }
   function govHappyBonus(s) { var g = govById(s.gov); return (g && typeof g.happyBonus === 'number' ? g.happyBonus : 0) + cardFieldSum(s, 'happyBonus'); }
-  /* 王权制（2026-09-30）：礁栖核心建筑建造消耗 −10%。返回的是**乘数**（没采用 = 1），
+  /* 君主制（2026-09-30）：礁栖核心建筑建造消耗 −10%。返回的是**乘数**（没采用 = 1），
    * economy.costOf 对 zone==='core' 的建筑乘上它——显示与扣费同走 costOf，天然同源。 */
   function govBuildCostMul(s, bid) {
     var g = govById(s.gov);
@@ -1317,13 +1320,13 @@
     return (1 - currentSave) * Math.max(0, 1 - cardSave);
   }
 
-  /* ERA6（2026-10-12 实装）：三个新政体（圣座国 / 平权共治 / 盟约制）采用时弹窗让玩家起名，
-   *   政体显示名 = 玩家起的名 + 后缀；城堡随政体更名（圣座居所 / 众生大厅 / 共鸣议事堂）。
-   *   ⚠️ 这套只认这三个 id，其它政体（酋邦制 / 独裁 / 寡头 / 古典共治 / 神权）不沾，
+  /* ERA6（2026-10-12 实装）：三个新政体（教权国 / 平等主义 / 联邦制）采用时弹窗让玩家起名，
+   *   政体显示名 = 玩家起的名 + 后缀；城堡随政体更名（圣座居所 / 人民大厅 / 国会）。
+   *   ⚠️ 这套只认这三个 id，其它政体（酋邦制 / 独裁 / 寡头 / 古典共和 / 神权）不沾，
    *       它们的名字就是数据里的 name，没有「玩家起名」这一步。 */
-  var GOV_TITLE_SUFFIX = { theo_state: '圣座国', egalitarianism: '联盟', federalism: '同盟',
-    interstellar_federation: '群星盟约', star_sea_coop: '星海共融体', universal_church: '寰宇教会' };
-  var GOV_CASTLE_NAME  = { theo_state: '圣座居所', egalitarianism: '众生大厅', federalism: '共鸣议事堂' };
+  var GOV_TITLE_SUFFIX = { theo_state: '教权国', egalitarianism: '联盟', federalism: '联邦',
+    interstellar_federation: '星际联邦', star_sea_coop: '星海共同体', universal_church: '寰宇教会' };
+  var GOV_CASTLE_NAME  = { theo_state: '圣座居所', egalitarianism: '人民大厅', federalism: '国会' };
   function govTitleSuffix(id) { return governmentTitleSuffix(id); }
   /* 政体面板 / 顶栏用的「显示名」：新政体且已起名 ⇒ 玩家名 + 后缀；否则数据 name。 */
   function govTitleName(s) {
@@ -1697,7 +1700,7 @@
     s.govAdopted[id] = true;
     recordGovAdoption(id);
     /* ERA6（2026-10-12）：采用三个新政体之一且尚未起名 ⇒ 弹窗命名（采用 = 命名时机，
-     *   与用户规格「采用时弹窗命名、更名为 XX 圣座国/联盟/同盟」一致）。无 DOM 环境
+     *   与用户规格「采用时弹窗命名、更名为 XX 教权国/联盟/联邦」一致）。无 DOM 环境
      *   （e2e 沙箱）直接跳过，govName 留空不报错。采用其它政体不触发。 */
     if ((id === 'theo_state' || id === 'egalitarianism' || id === 'federalism')
         && !(s.govName && s.govName.trim())
@@ -1905,7 +1908,7 @@
     currentSlotType: currentSlotType,
     flow: flow, effectText: effectText, boostText: boostText,
     govCraftRatio: govCraftRatio, cardCraftRatio: cardCraftRatio, govLuxuryMul: govLuxuryMul, govHappyBonus: govHappyBonus,
-    /* ERA3（2026-09-30）：王权制的建造消耗乘数、仓储乘区、王权神授/农奴制的动态乘区。 */
+    /* ERA3（2026-09-30）：君主制的建造消耗乘数、仓储乘区、王权神授/农奴制的动态乘区。 */
     govBuildCostMul: govBuildCostMul, storeMul: storeMul,
     castleFaithMul: castleFaithMul, serfKelpMul: serfKelpMul, serfWarmMul: serfWarmMul,
     /* 三个乘区出口：政策卡的「效果 +100%」各自挂在卡的一个字段上，

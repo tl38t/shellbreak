@@ -231,7 +231,7 @@
       var rerolled = !!(SB.heritage && SB.heritage.reroll && SB.heritage.reroll(s, 0));
       var mm = SB.game.meta ? SB.game.meta() : null;
       SB.game.log(tr('ui.heritage.reroll.result.log', {
-        count: mm ? Math.max(0, Math.floor(Number(mm.heritageRerolls) || 0)) : 0
+        count: mm ? Number(SB.heritage.goldReroll(SB.heritage.pendingOf(s)[0])) + Math.max(0, Math.floor(Number(mm.heritageRerolls) || 0)) : 0
       }, rerolled ? '已重抽，剩余 {count} 次' : '无法重抽：次数不足或已无更多可选传承。'));
       if (SB.ui && SB.ui.showHeritageDraft) SB.ui.showHeritageDraft(s);
       return;
@@ -257,6 +257,15 @@
     }
 
     /* 终末危机的军事行动：沿用战争行动规则，但由 war.js 跳过战利品/吞并奖励。 */
+    var target = t.closest && t.closest('[data-crisis-target],[data-wake]');
+    if (target) {
+      if (target.dataset.wake ? SB.challenges.wake(s, Number(target.dataset.wake)) :
+          SB.war.selectCrisis(s, target.dataset.crisisTarget)) {
+        SB.game.markDirty();
+        SB.game.renderAll();
+      }
+      return;
+    }
     var crisisActionButton = d.crisisAction !== undefined ? t
       : (t.closest ? t.closest('[data-crisis-action]') : null);
     if (crisisActionButton && crisisActionButton.dataset && crisisActionButton.dataset.crisisAction) {
@@ -264,8 +273,8 @@
       var crisisResult = SB.war && SB.war.executeCrisisAction
         ? SB.war.executeCrisisAction(s, crisisActionId) : null;
       if (crisisResult && crisisResult.ok) {
-        var crisisActionNameKey = crisisActionId === 'raid' ? 'ui.war.action.raid'
-          : crisisActionId === 'invasion' ? 'ui.war.action.invasion' : 'ui.war.action.total_war';
+        var crisisActionNameKey = crisisActionId === 'raid' ? 'ui.crisis.action.name.skirmish'
+          : crisisActionId === 'invasion' ? 'ui.crisis.action.name.main_counterattack' : 'ui.crisis.action.name.full_counteroffensive';
         var crisisOutcomeKey = crisisResult.outcome === 'greatSuccess' ? 'ui.war.outcome.great_success'
           : crisisResult.outcome === 'success' ? 'ui.war.outcome.success' : 'ui.war.outcome.failure';
         SB.game.renderAll();

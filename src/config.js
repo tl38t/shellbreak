@@ -22,7 +22,7 @@
      *   对外文案 / TapTap 版本描述 / README 三处必须同口径。
      * ⚠️ 更新日志系统 2026-10-25 曾被整体删除（CFG.CHANGELOG、自动弹窗、页脚按钮与面板、
      *   meta.seenVersion）；2026-10-27 用户要求恢复，四处一并重建。 */
-    VERSION: 'Ver1.5.2',
+    VERSION: 'Ver1.5.3',
     /* ⚠️ 2026-10-28：Ver1.0.4-test 那三个 TEST_* 开关（静默启动 / 触摸水波纹 / 按下即关）
      *   已按用户拍板**整段摘除**，不再以「置 false」形式留在配置里 —— 留在表里就还有被
      *   误开的风险，也会让 `_repack.py` 的版本名一致性断言失去意义。
@@ -33,6 +33,10 @@
      *   玩家点开面板后才写回 seenVersion 熄灯。
      * 老存档 meta 里没有 seenVersion ⇒ 恢复后第一次进入会亮红点，符合预期。 */
     CHANGELOG: [
+      { v: 'Ver1.5.3', date: '2026-12-23', items: [
+        'changelog.release.four_trials',
+        'changelog.release.rebirth_resume'
+      ] },
       /* Ver1.5.2（2026-12-17）本段对外 5 条 = 上次实际上传 Ver1.5.1（TapTap V-20261210，
        * 12-11 起）之后的全部玩家可见改动。
        * ① ERA12 开闸：星海边疆 / 宇宙常数编辑 / 升维三项开放研究（UNRELEASED_TECHS 清空）
@@ -830,6 +834,7 @@
     challengeConqueror: '0',          // 征服者 — 三档全通
     challengeDarkFamine: '0',         // 暗物质饥荒 — 三档全通（占位，仅本地账本）
     challengeArmadaFlotilla: '0',     // 殖民船 — 三档全通（占位，仅本地账本）
+    challengeDarkForest: '0', challengeBabel: '0', challengeLastGeneration: '0', challengePeacefulDay: '0',
     challengeEternalCrisis: '0',      // 无尽天灾 — 无限档首通（占位，仅本地账本）
     /* —— 轻车熟路 53 条（bld_* 从 SB.BUILDINGS 派生，键与建筑 id 一一对应）——
      * 口径：该建筑跨周目累计购买等级 ≥100（唯一购买漏斗 habitat.build 的 s.lvl[id]++）。 */

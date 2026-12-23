@@ -327,7 +327,7 @@
     return m;
   }
 
-  /* ⑩ 共鸣议事堂（ERA5 · 2026-10-02）：鲛人幸福度消耗 −10%（effect.happyConsume 求和后取 1−）。
+  /* ⑩ 国会大厦（ERA5 · 2026-10-02）：鲛人幸福度消耗 −10%（effect.happyConsume 求和后取 1−）。
    *   与政体 govHappyConsumeMul（乘整段）同乘区，economy.happyBurn 读。多座叠加时 Math.max 防负。 */
   function happyConsumeMul(s) {
     var m = 0, i, o = owned(s), L = list();

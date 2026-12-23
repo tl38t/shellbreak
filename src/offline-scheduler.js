@@ -179,7 +179,7 @@
     if (s.res.kelp < 0) {
       s.res.kelp = 0;
       s.famine = (s.famine || 0) + (mdt >= STEP - 1e-9 ? 1 : mdt / STEP); // 完整 0.1s 步精确 +1，避免浮点误差拖晚死亡
-      if (s.famine >= 60 && s.pop > 1) {
+      if (s.famine >= 60 && s.pop > (SB.challenges && SB.challenges.playing(s, 'last_generation') ? 0 : 1)) {
         s.pop--; s.famine = 0; s.famineDeaths++;
         if (SB.folk && SB.folk.reconcile) SB.folk.reconcile(s);
         if (emit) emit(tr('ui.log.famine.death', null, '藻食耗尽，有人饿死了。'), at + mdt);
@@ -188,7 +188,7 @@
       s.famine = 0;
     }
     // ---- 生育（与 tick 第 6 步同）----
-    if (!SB.economy.isFull(s) && s.res.kelp > CFG.GROW_KEEP) {
+    if (!SB.economy.isFull(s) && !(SB.challenges && SB.challenges.playing(s, 'last_generation')) && s.res.kelp > CFG.GROW_KEEP) {
       s._grow = (s._grow || 0) + mdt;
       var growNeed = SB.economy.growthDuration(s);
       if (s._grow >= growNeed) { s._grow = 0; s.pop++; if (emit) emit(tr('ui.log.population.birth', null, '生育：一名族民降生。'), at + mdt); }
@@ -197,7 +197,7 @@
     }
     s.peak = Math.max(s.peak || 0, s.pop);
     // ---- 冻伤（仅冰封期 cold<1；每 0.1s 微步掷一次，与参考 tick 第 7 步逐位一致）----
-    if (cold < 1 && s.pop > 1) {
+    if (cold < 1 && s.pop > (SB.challenges && SB.challenges.playing(s, 'last_generation') ? 0 : 1)) {
       var perStepRisk = CFG.FREEZE_CHANCE * (1 - P.warmCap(s) * 2) * 0.1
         * (1 - (SB.veilFx && SB.veilFx.geneFreezeCut ? SB.veilFx.geneFreezeCut() : 0));
       var risk = perStepRisk > 0 ? 1 - Math.pow(1 - perStepRisk, mdt / STEP) : 0;
@@ -225,11 +225,11 @@
     var b = Infinity;
     // 不在“kelp 穿零”处切成任意小数步：参考 tick 在固定 0.1s 栅格上
     // 处理饥荒，穿零发生的那个 tick 会完整记 1 个 famine。内层微步负责夹到 0。
-    if (s.res.kelp <= 0 && s.pop > 1) {
+    if (s.res.kelp <= 0 && s.pop > (SB.challenges && SB.challenges.playing(s, 'last_generation') ? 0 : 1)) {
       var fLeft = (60 - (s.famine || 0)) * STEP;            // 距下次饿死
       if (fLeft > 1e-9) b = Math.min(b, fLeft);
     }
-    if (!SB.economy.isFull(s) && s.res.kelp > CFG.GROW_KEEP) {
+    if (!SB.economy.isFull(s) && !(SB.challenges && SB.challenges.playing(s, 'last_generation')) && s.res.kelp > CFG.GROW_KEEP) {
       var growLeft = (SB.economy ? SB.economy.growthDuration(s) : CFG.GROW_NEED) - (s._grow || 0);
       if (growLeft > 1e-9) b = Math.min(b, growLeft);       // 距下次生育
     }
@@ -300,7 +300,7 @@
     if (kz < b) b = kz;
     /* kelp 跌穿 GROW_KEEP：生育门控 `kelp > GROW_KEEP` 会翻转（>则累计 _grow，≤则清零）。
      * 宏步用「步首 kelp」判门控，若步内跌穿会因近似而错判 ⇒ 在跌穿点前切回 0.1s 细步。 */
-    if (!SB.economy.isFull(s) && s.res.kelp > CFG.GROW_KEEP) {
+    if (!SB.economy.isFull(s) && !(SB.challenges && SB.challenges.playing(s, 'last_generation')) && s.res.kelp > CFG.GROW_KEEP) {
       var produce = P.foodRate(s, 1, 0);
       var consume = P.foodUse(s);
       var net = consume - produce;
@@ -340,7 +340,7 @@
     if (s.res.kelp < 0) s.res.kelp = 0;                     // 兜底；foodEventLeft 已切在穿零前
     s.famine = 0;                                           // 暖期非饥荒入口（kelp>0 保证），宏步内恒为 0
     // ---- 生育（与 tick 第 6 步同；事件边界已切在 _grow 阈值前，故跨阈值也安全）----
-    if (!SB.economy.isFull(s) && s.res.kelp > CFG.GROW_KEEP) {
+    if (!SB.economy.isFull(s) && !(SB.challenges && SB.challenges.playing(s, 'last_generation')) && s.res.kelp > CFG.GROW_KEEP) {
       s._grow = (s._grow || 0) + mdt;
       var growNeed = SB.economy.growthDuration(s);
       if (s._grow >= growNeed) { s._grow = 0; s.pop++; if (emit) emit(tr('ui.log.population.birth', null, '生育：一名族民降生。'), at + mdt); }

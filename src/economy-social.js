@@ -121,7 +121,7 @@
   }
   function happyBurn(s) {
     /* /秒 总消耗 = 人口 × 每人消耗。rates 与 tick 共用（同式，防面板撒谎）。
-     * ERA4（2026-10-01）：商贸同盟政体幸福度消耗 −30%（govHappyConsumeMul，乘整段）。
+     * ERA4（2026-10-01）：商人共和国政体幸福度消耗 −30%（govHappyConsumeMul，乘整段）。
      * ⚠️ 2026-10-06：`happyCost` 的入参从 `s.happy` 改成 `happyMech(s)`（剥掉政体/奇观/卡
      *   的偏移）—— 与 tick 的 `_D` 逐项一致。加成不该让居民变贵，那笔账只在真实
      *   结算里算过一次，在这里再算一次就会与实际扣费对不上。
@@ -137,7 +137,7 @@
     return (s.pop || 0) * happyCost(happyMech(s))
       * luxDemandMul(s)                                                            // 2026-10-14 净系数（增耗三项 − 居民减耗，先抵消）
       * (SB.civic ? SB.civic.govHappyConsumeMul(s) : 1)
-      * (SB.wonder ? SB.wonder.happyConsumeMul(s) : 1)   // 政体：商贸同盟 −30% / 奇观：共鸣议事堂 −10%（政体·奇观乘区，不参与居民侧抵消）
+      * (SB.wonder ? SB.wonder.happyConsumeMul(s) : 1)   // 政体：商人共和国 −30% / 奇观：国会大厦 −10%（政体·奇观乘区，不参与居民侧抵消）
       /* ERA10 市政《节能减耗》（2026-10-20 用户表「居民幸福度消耗 +50%」）：居民侧增耗乘区 ×1.5。
        * ⚠️ 与上面两条减免是**同一乘区链相乘**（先各自成乘区，最后整体相乘），不做「先加后乘」抵消——
        *    用户表里它是独立的卡面代价，与政体/奇观给的减免互不吞并。

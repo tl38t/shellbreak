@@ -22,3 +22,12 @@
 /* 帷幕之后 · 飞升路径界面（2026-11-17）：外层三路径卡 + 内层操作弹窗 + 硅基装配台。 */
 @import url("./99-veil.css?v=25");
 @import url("./onboarding.css?v=2");
+
+/* Simultaneous crisis targets */
+.crisis-targets { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(4px,1vw,12px); margin-bottom:12px }
+.crisis-targets .crisis-target { display:grid; min-width:0; gap:5px; background:#101f31; color:#e7f2ff; border:1px solid #486077; border-radius:9px; overflow:hidden; padding:0 0 9px; font:inherit; cursor:pointer }
+.crisis-target[aria-pressed=true] { border-color:#ff9386; box-shadow:0 0 0 1px #ff9386 }
+.crisis-target:disabled { filter:grayscale(1); opacity:.58; cursor:default }
+.crisis-target img { width:100%; height:clamp(56px,8vw,112px); object-fit:cover }
+.crisis-target span { font-size:clamp(10px,1.2vw,14px); overflow-wrap:anywhere }
+.crisis-target progress { width:88%; height:6px; justify-self:center; accent-color:#ff8879 }

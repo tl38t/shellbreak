@@ -74,6 +74,8 @@
         replay: raw.challenge.replay === true,
         startedAt: typeof raw.challenge.startedAt === 'number' && isFinite(raw.challenge.startedAt) && raw.challenge.startedAt > 0
           ? raw.challenge.startedAt : 0 };
+      if (raw.challenge.id === 'last_generation')
+        out.challenge.awakened = Math.min(100, Math.max(10, raw.challenge.awakened | 0));
       if (raw.challenge.id === 'veil_one_way' && typeof raw.challenge.startRebirths === 'number'
           && isFinite(raw.challenge.startRebirths) && raw.challenge.startRebirths >= 0)
         out.challenge.startRebirths = Math.max(0, Math.floor(Number(raw.challenge.startRebirths)));
@@ -341,7 +343,7 @@
         var _hdst = typeof _hd.stage === 'number' && isFinite(_hd.stage)
           ? Math.max(1, Math.min(8, Math.floor(_hd.stage))) : Math.min(8, _hPending.length + 1);
         var _hpend = { stage: _hdst, options: _hOpts };
-        if (_hd.gold === true) _hpend.gold = true;
+        if (_hd.gold === true) { _hpend.gold = true; _hpend.bonusUsed = _hd.bonusUsed === true; }
         _hPending.push(_hpend);
         for (var _hq = 0; _hq < _hOpts.length; _hq++) _hSeen[_hOpts[_hq]] = true;
       }
@@ -371,7 +373,7 @@
         type: rawReport.type,
         enemyNameKey: typeof rawReport.enemyNameKey === 'string' ? rawReport.enemyNameKey : '',
         enemySuccessPercent: typeof rawReport.enemySuccessPercent === 'number' && isFinite(rawReport.enemySuccessPercent)
-          ? Math.max(0, Math.min(80, rawReport.enemySuccessPercent)) : 0
+          ? Math.max(0, Math.min(95, rawReport.enemySuccessPercent)) : 0
       };
       report.crisis = rawReport.crisis === true;
       if (report.type === 'repelled') {
@@ -407,14 +409,16 @@
         ? Math.max(0, Math.min(0.30, rawEnemy.faithReduction)) : 0;
       var cultureReduction = typeof rawEnemy.cultureReduction === 'number' && isFinite(rawEnemy.cultureReduction)
         ? Math.max(0, Math.min(0.30, rawEnemy.cultureReduction)) : 0;
-      var enemyMaxScale = enemyBaseScale * Math.max(0.40, 1 - faithReduction - cultureReduction);
+      var forestMul = out.challenge && out.challenge.id === 'dark_forest' && Number.isFinite(rawEnemy.forestMul)
+        ? Math.max(1, rawEnemy.forestMul) : 1;
+      var enemyMaxScale = enemyBaseScale * forestMul * Math.max(0.40, 1 - faithReduction - cultureReduction);
       var rawPopCapPool = typeof rawEnemy.popCapPool === 'number' && isFinite(rawEnemy.popCapPool) ? Math.max(0, rawEnemy.popCapPool) : 0;
       var rawPopCapClaimed = typeof rawEnemy.popCapClaimed === 'number' && isFinite(rawEnemy.popCapClaimed) ? Math.max(0, rawEnemy.popCapClaimed) : 0;
       out.war.enemies[enemyId] = {
         id: typeof rawEnemy.id === 'string' ? rawEnemy.id : enemyId,
         nameKey: typeof rawEnemy.nameKey === 'string' ? rawEnemy.nameKey : 'enemy.' + enemyId + '.name',
         stage: typeof rawEnemy.stage === 'number' && isFinite(rawEnemy.stage) ? Math.max(1, Math.min(7, Math.floor(rawEnemy.stage))) : 1,
-        baseScale: enemyBaseScale,
+        baseScale: enemyBaseScale, forestMul: forestMul,
         currentScale: typeof rawEnemy.currentScale === 'number' && isFinite(rawEnemy.currentScale)
           ? Math.max(0, Math.min(enemyMaxScale, rawEnemy.currentScale)) : enemyMaxScale,
         faithReduction: faithReduction,
@@ -550,6 +554,21 @@
         /* 老档已击退但没这个字段 ⇒ 视为已发过，不补发（避免旧玩家读档突然多一张金卡）。 */
         rewardGiven: rawCrisis.rewardGiven === true || crisisDefeated || crisisScale <= 0
       };
+      if (out.challenge && out.challenge.id === 'peaceful_day') {
+        var multi = out.crisis;
+        multi.scales = {};
+        Object.keys(crisisIds).forEach(function (id) {
+          var value = rawCrisis.scales && rawCrisis.scales[id];
+          multi.scales[id] = crisisDefeated ? 0 : Number.isFinite(value)
+            ? Math.max(0, Math.min(crisisBaseScale, value)) : crisisBaseScale;
+        });
+        if (!multi.scales[multi.id]) multi.id = Object.keys(multi.scales).find(function (id) { return multi.scales[id] > 0; }) || multi.id;
+        multi.attacker = crisisIds[rawCrisis.attacker] === true && multi.scales[rawCrisis.attacker] > 0
+          ? rawCrisis.attacker : multi.id;
+        multi.currentScale = multi.scales[multi.id];
+        multi.defeated = multi.currentScale === 0;
+        multi.rewardGiven = multi.defeated;
+      }
     } else out.crisis = null;
     out.techLv = {};
     var rawTechLv = raw.techLv && typeof raw.techLv === 'object' && !Array.isArray(raw.techLv) ? raw.techLv : {};

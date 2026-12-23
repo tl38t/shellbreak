@@ -213,6 +213,9 @@
   /* 重抽当前这一榜（2026-12-03）：只换 pending[index].options，不碰 owned / 其它榜。
    * 候选按本榜 gold 走对应池，takenIds 已含本榜原三张 ⇒ 重抽必然换一批。
    * ⚠️ 次数不足或可用卡不足 3 张 ⇒ 返回 false，不扣次数、不动选项（防「花了没换」）。 */
+  function goldReroll(d) {
+    return !!(d && d.gold && !d.bonusUsed && SB.challenges && SB.challenges.earned('peaceful_day'));
+  }
   function reroll(s, pendingIndex) {
     if (!s) return false;
     var pend = pendingOf(s), d = pend[pendingIndex];
@@ -220,14 +223,16 @@
     var m = SB.game && SB.game.meta ? SB.game.meta() : null;
     if (!m) return false;
     var left = Math.max(0, Math.floor(Number(m.heritageRerolls) || 0));
-    if (left < 1) return false;
+    var bonus = goldReroll(d);
+    if (!bonus && left < 1) return false;
     var pool = d.gold === true ? poolForCrisis(s) : poolForStage(d.stage);
     var taken = takenIds(s), avail = [], i;
     for (i = 0; i < pool.length; i++) if (!taken[pool[i]]) avail.push(pool[i]);
     if (avail.length < 3) return false;
     shuffle(avail);
     d.options = avail.slice(0, 3);
-    m.heritageRerolls = left - 1;
+    if (bonus) d.bonusUsed = true;
+    else m.heritageRerolls = left - 1;
     if (SB.state && SB.state.saveMeta) SB.state.saveMeta(m);
     if (SB.game && SB.game.markDirty) SB.game.markDirty();
     return true;
@@ -406,7 +411,7 @@
     ownedRecords: ownedRecords, ownedIds: ownedIds, has: has,
     pendingOf: pendingOf, poolIds: poolIds, poolForStage: poolForStage, windowOf: windowOf,
     isCrisisPoolCard: isCrisisPoolCard, poolForCrisis: poolForCrisis, onCrisisDefeated: onCrisisDefeated,
-    reroll: reroll,
+    reroll: reroll, goldReroll: goldReroll,
     onAnnex: onAnnex, choose: choose, takenIds: takenIds,
     descOf: descOf, nameOf: nameOf, roman: roman, maxStage: maxStage,
     policyById: policyById, isPoolCard: isPoolCard,

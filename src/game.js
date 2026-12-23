@@ -375,6 +375,10 @@
           id: runChallenge.id, tier: runTier,
           replay: runChallenge.replay === true, startedAt: runStartedAt
         };
+        if (runChallenge.id === 'babel' && storedChallenge && storedChallenge.id === 'babel') {
+          meta.activeAscensionChallenge.paidTech = storedChallenge.paidTech || 0;
+          meta.activeAscensionChallenge.paidCivic = storedChallenge.paidCivic || 0;
+        }
         if (runChallenge.id === 'veil_one_way') meta.activeAscensionChallenge.startRebirths = challengeStartRebirths;
       } else {
         meta.activeAscensionChallenge = null;
@@ -382,6 +386,7 @@
       S.challenge = { id: runChallenge.id, tier: runTier, startedAt: runStartedAt, replay: runChallenge.replay === true };
       if (runChallenge.id === 'veil_one_way') S.challenge.startRebirths = challengeStartRebirths;
       /* 新挑战必须从未解除态起算；飞升挑战在普通轮回之间持续有效。 */
+      if (runChallenge.id === 'last_generation') S.pop = S.peak = S.challenge.awakened = 10;
       S.challengeReleased = false;
       if (SB.challenges && SB.challenges.applyShellTarget) SB.challenges.applyShellTarget(S);
       if (explicitChallengeStart && runChallenge.id === 'veil_temporal_pincer') {
@@ -477,6 +482,25 @@
     /* 未结算的破壳是一个待玩家选择的持久状态；刷新后必须仍停在结算界面。
      * 已结算的旧档则沿用原行为，恢复为可继续发展的破壳后周目。 */
     if (S.shellOpened && !(S.broken && !S.breakSettled)) S.broken = false;
+    /* ⚠️ 2026-12-18 存量死局自愈：提前轮回（doBreak，壳未凿穿 ⇒ shellOpened=false）的结算面板
+     * 被其他弹窗顶掉或刷新后，玩家留在 broken+breakSettled 的本局里——tickShell 首行 return 0
+     * （shell.js）令削壳与钻机永久冻结，破壳型挑战（深渊重压等）再也无法完成。
+     * 读档即弹一次救援确认：「开始轮回」→ nextCycle（onOk 对 breakSettled 局本来就是这个语义，
+     * game.askResetRun）。延迟 1.2s 触发，让离线补算汇总先上屏——救援面板顶掉它属预期取舍。 */
+    if (S.broken && S.breakSettled && !S.shellOpened && S.shell > 0) {
+      setTimeout(function () {
+        var Sc = SB.game.run();
+        if (!Sc || Sc !== S || !Sc.broken || !Sc.breakSettled || Sc.shellOpened || !(Sc.shell > 0)) return;
+        SB.ui.render.confirmPanel({
+          title: gameText('game.resume.early_prestige_stuck.title', null, '本局已轮回结算'),
+          body: '<div class="warnbox">' + gameHtml(gameText('game.resume.early_prestige_stuck.body', {
+            shellThickness: Math.round(Sc.shell)
+          }, '这一局在上次轮回时已完成结算，因此削壳与天穹钻机不再运转（剩余壳厚 {shellThickness}），本局无法再凿穿天壳；进行中的挑战也无法达成。点击「开始轮回」进入下一周目即可继续。')) + '</div>',
+          ok: gameText('game.resume.early_prestige_stuck.action', null, '开始轮回'),
+          onOk: function () { SB.game.nextCycle(); }
+        });
+      }, 1200);
+    }
     if (!S.perk) S.perk = SB.state.emptyPerks();
     /* 老档纠正（2026-11-02 起，2026-11-04 扩到全部派生键）：s.perk 不是权威态，
      * migrateRun 只校验不重算，会拿存档里的 raw.perk 整表覆盖运行态。凡是 meta 账本
@@ -1420,6 +1444,11 @@
     var branchKey = 'ui.crisis.story.' + crisis.id;
     var branchParams = crisis.id === 'machine' ? { variable: 'all_prod' } : null;
     var branch = gameText(branchKey, branchParams);
+    if (crisis.scales) {
+      title = gameText('challenge.definition.peaceful_day.name');
+      branch = gameText('challenge.definition.peaceful_day.rule') + '\n' +
+        Object.keys(crisis.scales).map(function (id) { return gameText('ui.crisis.name.' + id); }).join(' · ');
+    }
     queueStory({
       kind: 'crisis',
       crisisId: crisis.id,
@@ -1490,7 +1519,7 @@
   }
 
   /* 命名政体（ERA6 · 神恩与威权 / 层级理论 / 权责对等）：采用这三个新政体之一且尚未起名时，
-   *   弹窗让玩家给政体起名（显示名 = 玩家名 + 后缀：圣座国 / 联盟 / 同盟；城堡随之更名）。
+   *   弹窗让玩家给政体起名（显示名 = 玩家名 + 后缀：教权国 / 联盟 / 联邦；城堡随之更名）。
    * ⚠️ 无 DOM 环境（e2e 沙箱）直接 return —— 不写 govName、不报错，命名是纯 UI 行为。
    * ⚠️ 复用 #modal / #modalBox 遮罩 + data-modal-close 关闭通道（与排行榜选择面板同款）。 */
   var pendingGovName = null;
@@ -3577,6 +3606,22 @@
       resetBody += '<div class="warnbox">' + gameHtml(gameText('game.reset.chrono.disabled_warning', {},
         '失能逆时屋未激活，本次轮回后不会保留。')) + '</div>';
     }
+    /* ⚠️ 2026-12-18：挑战进行中点「轮回」= 结束本周目，挑战随局丢弃（active() 只认当前局）。
+     * 破壳型挑战（寒流禁火/小国寡民/深渊重压/逐光竞速等）的判定挂在壳归零那一刻——
+     * 提前轮回后本局 broken=true，挑战永远无法达成（玩家存档实证事故）。
+     * 这里只做展示警示，不改结算流程；active() 对已 broken 的局返回 null，不会重复打扰。 */
+    if (qual && S0 && SB.challenges && SB.challenges.active) {
+      var _chal = SB.challenges.active(S0);
+      var _chalDef = _chal && SB.challenges.byId ? SB.challenges.byId(_chal.id) : null;
+      if (_chal && _chalDef) {
+        var _chalName = SB.i18n && SB.i18n.t
+          ? (SB.i18n.t('challenge.definition.' + _chal.id + '.name') || _chalDef.name)
+          : _chalDef.name;
+        resetBody += '<div class="warnbox">' + gameHtml(gameText('game.reset.challenge_active.warning', {
+          challengeName: _chalName
+        }, '正在进行的挑战「{challengeName}」会随本周目一起结束，且本局无法再完成它——想冲这条挑战请先不要轮回。')) + '</div>';
+      }
+    }
     if (qual) {
       resetBody += '<div class="note">' + gameText('game.reset.prestige.reward_summary', {
         prestigePointReward: gained.toFixed(2), stardustReward: stardustGained
@@ -3611,7 +3656,16 @@
          * 结算早在首次破壳时已成并入账，此处若再调 doBreak 会被 breakSettled 提前返回而什么都不做（死局）。
          * 直接走真正的周期切换 nextCycle（clearRun + startRun）。 */
         if (S0.breakSettled) { SB.game.nextCycle(); return; }
-        if (qual) SB.prestige.doBreak(S0, emit); else SB.game.resetRun();
+        /* ⚠️ 2026-12-18（玩家报「无法破壳、钻机不生效」）：qual 路径绝不能走「doBreak 非静默弹结算
+         * 面板 → 等玩家点『开始轮回』」的旧两段流。壳未凿穿的提前轮回里，doBreak 一落地就置
+         * broken/breakSettled ⇒ tickShell 首行 return 0（shell.js），削壳与钻机在本局**永久冻结**；
+         * 而结算面板是 modal 单槽，被离线汇总/限时事件等任何其他弹窗顶掉或一次刷新后，
+         * 「开始轮回」入口就消失了——玩家被留在一句死局里（存档实证：broken+breakSettled+
+         * !shellOpened+shell>0，深渊重压挑战永远无法完成）。
+         * 修复：doBreak 改 silent + 立即 nextCycle，确认面板本身就是奖励预览（本轮点/星屑/遗产
+         * 明细都在，无信息损失）。存量死局档由 resumeRun 的自愈弹窗兜底（见同文件 resumeRun）。 */
+        if (qual) { SB.prestige.doBreak(S0, emit, { silent: true }); SB.game.nextCycle(); }
+        else SB.game.resetRun();
       }
     });
   }

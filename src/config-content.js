@@ -814,7 +814,7 @@
      * 【王国大交易所】need=banking（银行业）。两个效果是**两件不同的事**，别合成一个：
      *   · happyBonus 1   —— 幸福度 +1（wonder.js 新出口 happyBonus，由 economy 的 happy 目标值读）；
      *   · tradeSave 0.10 —— 贸易区域建筑的**建造消耗** -10%（costOf 新分支，按 BUILD_ZONE_OF 判分区）。
-     *     ⚠️ 现有只有王权制的全局 buildSave（所有建筑），分区降耗是新机制。
+     *     ⚠️ 现有只有君主制的全局 buildSave（所有建筑），分区降耗是新机制。
      * 【天壳切削器】need=invert（倒置搭建）。效果 cutterMul：`x = 天壳观测站等级`（每级 +1%），
      *   同时作用**科技与市政**两条产出 ⇒ wonder.js 两个出口都要读它，少读一路就是「面板撒谎」。
      *   ⚠️ 待用户确认：x 的单位按**百分点**算（等级 10 ⇒ +10%）；要改比率只动 wonder.js 一处。 */
@@ -879,14 +879,14 @@
      * 【夏'多桑大剧院】needCivic='sharksong'。effect.civic:5 = 每秒 +5 市政点（走 wonder.civicBonus，
      *   绝对量，与现有奇观同通道）；effect.civicSlots:1 = 额外送 1 个政策卡槽（走 civics.wonderCivicSlots，
      *   slotList 叠加，type 用 'wild' 即通用政策槽）。
-     * 【共鸣议事堂】needCivic='socialscience'。effect.happyConsume:0.10 = 幸福度消耗 −10%（走
+     * 【国会大厦】needCivic='socialscience'。effect.happyConsume:0.10 = 幸福度消耗 −10%（走
      *   wonder.happyConsumeMul，economy.happyBurn 读，与 govHappyConsumeMul 同乘区）。
      * ⚠️【cost 为提议值，未拍板】量级对齐 era5 奇观顺延（scaffold/stoneBeam/steelPart 高阶料）。 */
     { id: 'wonder_shadow_theater', name: '夏\'多桑大剧院', era: 5, needCivic: 'sharksong',
       cost: { scaffold: 200, stoneBeam: 1000 },
       effect: { civic: 5, civicSlots: 1 },
       desc: '市政的丰碑：每秒 +5 市政点；额外提供 1 个政策卡槽。' },
-    { id: 'wonder_congress', name: '共鸣议事堂', era: 5, needCivic: 'socialscience',
+    { id: 'wonder_congress', name: '国会大厦', era: 5, needCivic: 'socialscience',
       cost: { scaffold: 300, steelPart: 400 },
       effect: { happyConsume: 0.10 },
       desc: '立法的丰碑：鲛人幸福度消耗 −10%。' },
@@ -928,7 +928,7 @@
     { id: 'wonder_throne', name: '至高圣座', era: 7, need: 'spacestation',
       cost: { rocketEngine: 30 },
       effect: { stationBonus: 3, throneGov: true },
-      desc: '空间站有效等级 +3（免费、不收差价）；按政体分支额外 +10%：圣座国信仰 / 平权共治工艺 / 盟约制科技。' },
+      desc: '空间站有效等级 +3（免费、不收差价）；按政体分支额外 +10%：教权国信仰 / 平等主义工艺 / 联邦制科技。' },
     /* 【博洛西洛漂浮发射场】needCivic=太空竞赛（space_race），与市政《太空竞赛》的 wonder 字段互锁。
      *   效果 mannedRocket:1.0 —— 载人火箭工艺效率 +100%（乘区 ×2，读 wonder.mannedRocketMul）。
      *   cost = 1000 钛金板件 + 80 封闭藻仓（均为 craft 资源，可作奇观 cost，与 rocketEngine/sealbin 同构）。

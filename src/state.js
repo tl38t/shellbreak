@@ -81,7 +81,7 @@
         waterpollution: false, anarchy: false, good_old_days: false, three_launch_sites: false, eternity_moment: 0, pacifist: false,
         weapon_critique: false, totalwar_doctrine: false, raider: false, conqueror: 0,
         veil_rush: 0, veil_abyss: 0, veil_starve: 0,
-        veil_nofaith: false, veil_turmoil: false, veil_cramped: 0, veil_one_way: 0, land_gold: 0 } },
+        veil_nofaith: false, veil_turmoil: false, veil_cramped: 0, veil_one_way: 0, land_gold: 0, dark_forest: 0, babel: 0, last_generation: false, peaceful_day: false } },
       /* 美好旧日解锁后，首次采用的各政体会永久生成对应被动政策卡。 */
       govPassiveCards: {},
       govEverAdopted: {},
@@ -958,6 +958,11 @@
       if (_activeAsc.id === 'veil_one_way' && typeof _activeAsc.startRebirths === 'number'
           && isFinite(_activeAsc.startRebirths) && _activeAsc.startRebirths >= 0)
         normalizedAscensionChallenge.startRebirths = Math.max(0, Math.floor(Number(_activeAsc.startRebirths)));
+      if (_activeAsc.id === 'babel') {
+        ['paidTech','paidCivic'].forEach(function (key) {
+          normalizedAscensionChallenge[key] = Number.isSafeInteger(_activeAsc[key]) ? Math.max(0, _activeAsc[key]) : 0;
+        });
+      }
       m.activeAscensionChallenge = normalizedAscensionChallenge;
     } else m.activeAscensionChallenge = null;
     if (!m.armada || typeof m.armada !== 'object' || Array.isArray(m.armada)) m.armada = { count: 0, cycleCount: 0, bonusTenths: 0 };
@@ -1086,9 +1091,9 @@
       weapon_critique: true, totalwar_doctrine: true, raider: true, conqueror: true,
       veil_rush: true, veil_abyss: true, veil_starve: true,
       veil_nofaith: true, veil_turmoil: true, veil_cramped: true, veil_eternity_moment: true, veil_one_way: true, land_gold: true,
-      dark_famine: true, armada_flotilla: true, eternal_crisis: true };
+      dark_famine: true, armada_flotilla: true, eternal_crisis: true, dark_forest: true, babel: true, last_generation: true, peaceful_day: true };
     /* ⚠️ conqueror 是三档挑战，不入 singleTier，completed 走数值夹取（0/1/2/3）。 */
-    var singleTierChallenges = { cold: true, small: true, drift_terra: true, waterpollution: true,
+    var singleTierChallenges = { last_generation: true, peaceful_day: true, cold: true, small: true, drift_terra: true, waterpollution: true,
       anarchy: true, good_old_days: true, three_launch_sites: true, pacifist: true,
       weapon_critique: true, totalwar_doctrine: true, raider: true,
       veil_nofaith: true, veil_turmoil: true };
